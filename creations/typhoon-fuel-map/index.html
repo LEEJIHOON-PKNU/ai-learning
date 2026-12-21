@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서태평양 태풍 주유소 지도 &amp; 가상 경로 강화 시뮬레이터 (2023–2025)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand-block">
+        <div class="brand-eyebrow">OCEAN-AI TELEMETRY LAB · OFFLINE STANDALONE</div>
+        <h1>서태평양 태풍 주유소 지도 &amp; 가상 경로 강화 시뮬레이터 <span class="year-range">(2023–2025)</span></h1>
+        <p class="subtitle">NOAA OISST v2.1 (0.25°→0.5° 웹 격자) × NOAA IBTrACS v04r01 (실제 태풍 83개) × NVIDIA GeForce RTX 5060 PyTorch GPU</p>
+      </div>
+      <div class="header-badges">
+        <div class="gpu-pill" id="gpu-badge">
+          <span class="pulse-dot"></span>
+          <span id="gpu-badge-text">물리 13.6x · 3만 트랙 81.5x · Activity AUC 0.892</span>
+        </div>
+        <div class="load-indicator" id="load-indicator">초기화 중…</div>
+      </div>
+    </header>
+
+    <!-- Live KPI Ribbon -->
+    <section class="kpi-ribbon" aria-label="핵심 실시간 지표">
+      <div class="kpi-card">
+        <span class="kpi-label">선택 날짜</span>
+        <strong class="kpi-value" id="kpi-date">-</strong>
+        <span class="kpi-sub" id="kpi-year-info">2024년 한반도 접근해역</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">한반도 접근해역 평균 SST</span>
+        <strong class="kpi-value accent-amber" id="kpi-ka-sst">-</strong>
+        <span class="kpi-sub" id="kpi-ka-pct">26.5°C↑ -% · 28°C↑ -%</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">28°C 최북단 위도 (124–132°E)</span>
+        <strong class="kpi-value accent-cyan" id="kpi-north28">-</strong>
+        <span class="kpi-sub" id="kpi-north265">26.5°C 최북단 -</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">오늘 실제 활동 태풍</span>
+        <strong class="kpi-value accent-rose" id="kpi-active-storms">0개</strong>
+        <span class="kpi-sub" id="kpi-active-sub">대기 조건(시어 등) 별도</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">GPU 연료 고속도로 상태</span>
+        <strong class="kpi-value" id="kpi-highway-status">-</strong>
+        <span class="kpi-sub" id="kpi-delta-sub">RTX 5060 Peak 2.75 GB (2,811 MB)</span>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" role="tablist">
+      <button class="tab-btn active" data-tab="map" role="tab" aria-selected="true">
+        <span class="tab-num">01</span> 태풍 주유소 라이브 지도
+      </button>
+      <button class="tab-btn" data-tab="sim" role="tab" aria-selected="false">
+        <span class="tab-num">02</span> 가상 경로 강화 시뮬레이터
+      </button>
+      <button class="tab-btn" data-tab="lab" role="tab" aria-selected="false">
+        <span class="tab-num">03</span> 3개년 비교 · 실제 태풍 전수표 · RTX 5060 GPU AI 실험실
+      </button>
+    </nav>
+
+    <!-- TAB 1: Live Fuel Map -->
+    <main id="tab-map" class="tab-panel active">
+      <div class="map-layout">
+        <!-- Left Main Map Column -->
+        <section class="panel map-main-panel">
+          <div class="toolbar-row">
+            <div class="segmented" id="layer-switcher">
+              <button class="seg-btn active" data-layer="sst">태풍 연료 지도 (SST)</button>
+              <button class="seg-btn" data-layer="ai">GPU AI 태풍 잠재력 (FuelNet)</button>
+              <button class="seg-btn" data-layer="wake">냉각 흔적 (Cold Wake 3일)</button>
+            </div>
+            <div class="toggle-group">
+              <label class="toggle-chip">
+                <input type="checkbox" id="chk-active-storms" checked />
+                <span>실제 태풍 오버레이</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="chk-year-kr-paths" />
+                <span>선택 연도 한반도 영향 경로 전체</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="live-map-canvas" width="980" height="700"></canvas>
+            <div class="map-tooltip" id="map-tooltip" hidden></div>
+          </div>
+
+          <div class="legend-bar" id="map-legend">
+            <span class="legend-title" id="legend-title">SST (°C)</span>
+            <div class="legend-gradient" id="legend-gradient"></div>
+            <div class="legend-ticks" id="legend-ticks"></div>
+            <div class="contour-notes" id="contour-notes">
+              <span><i class="swatch-line dashed-white"></i>26.5°C</span>
+              <span><i class="swatch-line solid-amber"></i>28.0°C</span>
+              <span><i class="swatch-line solid-crimson"></i>29.0°C</span>
+            </div>
+          </div>
+
+          <!-- Playback Controls -->
+          <div class="playback-bar">
+            <div class="year-buttons" id="map-year-buttons">
+              <button class="yr-btn" data-year="2023">2023</button>
+              <button class="yr-btn active" data-year="2024">2024</button>
+              <button class="yr-btn" data-year="2025">2025</button>
+            </div>
+            <button class="play-btn" id="btn-play" title="재생/일시정지">▶ 재생</button>
+            <select id="play-speed" class="ctrl-select" aria-label="재생 속도">
+              <option value="1">1일/프레임</option>
+              <option value="3">3일/프레임</option>
+            </select>
+            <div class="slider-wrap">
+              <input type="range" id="date-slider" min="0" max="365" value="230" />
+              <div class="slider-meta">
+                <span id="slider-start-label">2024-01-01</span>
+                <span id="slider-current-label">2024-08-18</span>
+                <span id="slider-end-label">2024-12-31</span>
+              </div>
+            </div>
+            <div class="month-jumps" id="month-jumps">
+              <button class="chip-btn" data-month="6">6월</button>
+              <button class="chip-btn" data-month="7">7월</button>
+              <button class="chip-btn" data-month="8">8월</button>
+              <button class="chip-btn" data-month="9">9월</button>
+              <button class="chip-btn" data-month="10">10월</button>
+            </div>
+          </div>
+
+          <!-- Notable Typhoon Quick-Jump Chips -->
+          <div class="quick-storms-bar">
+            <span class="bar-label">주요 실제 태풍 바로가기</span>
+            <div class="chip-scroll" id="notable-chips"></div>
+          </div>
+        </section>
+
+        <!-- Right Telemetry Sidebar -->
+        <aside class="sidebar-col">
+          <section class="panel side-card">
+            <div class="card-head">
+              <h2>실시간 해역 텔레메트리</h2>
+              <span class="status-badge" id="highway-badge">-</span>
+            </div>
+            <div class="zone-metric">
+              <div class="zm-head">
+                <strong>한반도 접근해역</strong>
+                <span>25–36°N, 122–134°E</span>
+              </div>
+              <div class="zm-grid" id="zone-ka-stats"></div>
+            </div>
+            <div class="zone-metric">
+              <div class="zm-head">
+                <strong>한반도 연안해역</strong>
+                <span>32–38°N, 124–132°E</span>
+              </div>
+              <div class="zm-grid" id="zone-kc-stats"></div>
+            </div>
+            <div class="zone-metric">
+              <div class="zm-head">
+                <strong>서태평양 주 발생역 (MDR)</strong>
+                <span>10–30°N, 120–160°E</span>
+              </div>
+              <div class="zm-grid" id="zone-mdr-stats"></div>
+            </div>
+          </section>
+
+          <section class="panel side-card">
+            <div class="card-head">
+              <h2>오늘 실제 태풍 발생·활동 현황</h2>
+              <span class="mini-pill" id="today-storm-count">0</span>
+            </div>
+            <div id="today-reality-box" class="reality-list"></div>
+          </section>
+
+          <section class="panel side-card" id="storm-inspector-panel">
+            <div class="card-head">
+              <h2>태풍 인스펙터</h2>
+              <span class="mini-pill" id="inspector-cat">선택 대기</span>
+            </div>
+            <div id="storm-inspector-body" class="inspector-empty">
+              지도 위의 태풍 마커 또는 상단 주요 태풍 칩을 클릭하면 실제 강도, 경로상 연료, 냉각 흔적(Cold Wake), 2023–2025 평행우주 연료 비교를 확인할 수 있습니다.
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: Virtual Track Simulator -->
+    <main id="tab-sim" class="tab-panel">
+      <div class="sim-layout">
+        <section class="panel sim-map-panel">
+          <div class="toolbar-row">
+            <div class="sim-title-inline">
+              <strong>가상 태풍 경로 빌더</strong>
+              <span class="muted">지도를 클릭해 경유지(P1→P2…)를 추가하세요</span>
+            </div>
+            <div class="year-buttons" id="sim-bg-year-buttons">
+              <button class="yr-btn" data-syear="2023">배경 2023</button>
+              <button class="yr-btn active" data-syear="2024">배경 2024</button>
+              <button class="yr-btn" data-syear="2025">배경 2025</button>
+            </div>
+          </div>
+
+          <div class="preset-row">
+            <div class="preset-buttons" id="preset-corridor-buttons"></div>
+            <div class="route-actions">
+              <button class="chip-btn" id="btn-undo-wp">마지막 점 취소</button>
+              <button class="chip-btn danger-chip" id="btn-clear-wp">초기화</button>
+            </div>
+          </div>
+
+          <div class="sim-params-row">
+            <div class="param-item wide">
+              <label for="sim-real-storm-select">실제 태풍 경로 불러오기 (83개)</label>
+              <select id="sim-real-storm-select" class="ctrl-select full"></select>
+            </div>
+            <div class="param-item">
+              <label for="sim-start-date">시작 월/일</label>
+              <input type="text" id="sim-start-date" class="ctrl-input" value="08-05" placeholder="MM-DD" />
+            </div>
+            <div class="param-item">
+              <label for="sim-duration">이동 기간 (일): <span id="sim-duration-val">5</span></label>
+              <input type="range" id="sim-duration" min="3" max="10" step="0.5" value="5" />
+            </div>
+            <div class="param-item">
+              <label for="sim-init-wind">초기 풍속 (kt): <span id="sim-init-wind-val">50</span></label>
+              <input type="range" id="sim-init-wind" min="35" max="110" step="5" value="50" />
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="sim-map-canvas" width="980" height="700"></canvas>
+          </div>
+          <div class="wp-list-bar" id="sim-wp-list"></div>
+        </section>
+
+        <section class="sim-results-col">
+          <div class="panel side-card">
+            <div class="card-head">
+              <h2>3개년 평행우주 연료·강도 비교 (2023 vs 2024 vs 2025)</h2>
+              <span class="mini-pill" id="sim-status-pill">대기</span>
+            </div>
+            <div id="sim-verdict-banner" class="verdict-banner">
+              프리셋 회랑을 선택하거나 지도 위에 2개 이상의 경유지를 찍으면 2023·2024·2025년 같은 날짜 바다 위에서의 태풍 연료와 예상 강도를 즉시 비교합니다.
+            </div>
+            <div class="cf-cards" id="sim-cf-cards"></div>
+          </div>
+
+          <div class="panel side-card">
+            <div class="card-head">
+              <h2>경로상 프로파일 (6시간 간격)</h2>
+              <div class="segmented small" id="sim-profile-toggle">
+                <button class="seg-btn active" data-prof="sst">경로 SST (°C)</button>
+                <button class="seg-btn" data-prof="wind">예상 풍속 (kt)</button>
+              </div>
+            </div>
+            <canvas id="sim-profile-canvas" width="640" height="270" class="chart-canvas"></canvas>
+          </div>
+
+          <div class="panel side-card">
+            <div class="card-head">
+              <h2>실제 태풍 현실 대조 (±10일 · 반경 450 km)</h2>
+              <span class="mini-pill" id="sim-match-count">0건</span>
+            </div>
+            <div id="sim-reality-matches" class="reality-list compact"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: Lab & Catalog -->
+    <main id="tab-lab" class="tab-panel">
+      <!-- Annual Comparison Cards -->
+      <section class="panel section-block">
+        <div class="card-head">
+          <h2>2023 vs 2024 vs 2025 연료 고속도로 · 실제 태풍 연간 요약</h2>
+          <span class="muted">한반도 접근해역(25–36°N, 122–134°E) · NOAA IBTrACS v04r01</span>
+        </div>
+        <div class="annual-grid" id="lab-annual-cards"></div>
+      </section>
+
+      <!-- Monthly Interactive Chart + Monte Carlo -->
+      <div class="two-col-grid">
+        <section class="panel section-block">
+          <div class="card-head">
+            <h2>월별 한반도 접근해역 SST vs 실제 태풍 활동</h2>
+            <div class="segmented small" id="monthly-metric-toggle">
+              <button class="seg-btn active" data-mm="sst">평균 SST</button>
+              <button class="seg-btn" data-mm="pct28">28°C↑ 비율</button>
+            </div>
+          </div>
+          <canvas id="lab-monthly-canvas" width="760" height="320" class="chart-canvas"></canvas>
+        </section>
+
+        <section class="panel section-block">
+          <div class="card-head">
+            <h2>RTX 5060 GPU 30,000-트랙 몬테카를로 회랑 결과</h2>
+            <span class="muted">6–10월 · 마스크 정규화 연안 보간</span>
+          </div>
+          <div id="lab-mc-table-wrap" class="table-wrap"></div>
+        </section>
+      </div>
+
+      <!-- GPU Benchmark + AI Model Evaluation -->
+      <section class="panel section-block">
+        <div class="card-head">
+          <h2>RTX 5060 GPU 가속 성능 &amp; PyTorch AI 2025 홀드아웃 검증</h2>
+          <span class="muted">학습 2023–2024 → 완전 분리 테스트 2025</span>
+        </div>
+        <div class="bench-grid" id="lab-bench-bars"></div>
+        <div class="two-col-grid inner-gap">
+          <div>
+            <h3 class="sub-head">Model A: FuelNet-Activity (태풍 활동 잠재력)</h3>
+            <div id="lab-act-table" class="table-wrap"></div>
+          </div>
+          <div>
+            <h3 class="sub-head">Model B: FuelNet-DeltaV (24시간 강도 변화 ΔV₂₄ₕ)</h3>
+            <div id="lab-dv-table" class="table-wrap"></div>
+          </div>
+        </div>
+        <div class="limitations-box">
+          <strong>과학적 한계 및 해석 유의사항:</strong>
+          본 시스템의 SST·연료 고속도로는 태풍 발달의 <em>필요 해양 에너지 조건</em>을 정량화합니다.
+          실제 태풍의 발생과 급강화에는 <strong>연직 바람시어, 상층 발산, 대기 중층 습도, 아열대 고기압 지향류, 육지 마찰</strong> 등 대기 역학 변수가 결정적으로 작용합니다.
+          따라서 높은 SST 확률이 곧바로 태풍 발생을 의미하지 않으며, 가상 경로 시뮬레이터의 예상 풍속은 해양 연료·경로 기반의 24시간 강도 변화 추정치(대리 모델)입니다.
+        </div>
+        <details class="storm-preds-details">
+          <summary>2025 홀드아웃 태풍별 FuelNet-DeltaV 예측 상세 보기</summary>
+          <div id="lab-2025-preds-wrap" class="table-wrap"></div>
+        </details>
+      </section>
+
+      <!-- 4 High-DPI Charts Gallery -->
+      <section class="panel section-block">
+        <div class="card-head">
+          <h2>고해상도 분석 차트 갤러리 (클릭하여 확대)</h2>
+          <span class="muted">outputs/01..04 PNG (Matplotlib 180 DPI)</span>
+        </div>
+        <div class="gallery-grid" id="lab-gallery"></div>
+      </section>
+
+      <!-- Interactive 83-Storm Catalog -->
+      <section class="panel section-block">
+        <div class="card-head">
+          <h2>실제 서태평양 태풍 전수표 (IBTrACS v04r01 · 83개)</h2>
+          <span class="mini-pill" id="catalog-count">83건</span>
+        </div>
+        <div class="catalog-filters">
+          <select id="cat-year" class="ctrl-select">
+            <option value="all">전체 연도</option>
+            <option value="2023">2023년</option>
+            <option value="2024">2024년</option>
+            <option value="2025">2025년</option>
+          </select>
+          <select id="cat-grade" class="ctrl-select">
+            <option value="all">전체 등급</option>
+            <option value="STY">STY (≥130kt)</option>
+            <option value="TY">TY (64–129kt)</option>
+            <option value="STS">STS (48–63kt)</option>
+            <option value="TS">TS (34–47kt)</option>
+            <option value="TD">TD (&lt;34kt)</option>
+          </select>
+          <label class="toggle-chip">
+            <input type="checkbox" id="cat-kr-only" />
+            <span>한반도 영향 태풍만</span>
+          </label>
+          <input type="text" id="cat-search" class="ctrl-input" placeholder="태풍 이름 또는 SID 검색…" />
+          <select id="cat-sort" class="ctrl-select">
+            <option value="wind_desc">최대풍속순</option>
+            <option value="date_asc">날짜순</option>
+            <option value="fuel_desc">누적연료순</option>
+            <option value="wake_asc">최대냉각순</option>
+            <option value="cf24_23_desc">2024−2023 연료차이순</option>
+          </select>
+        </div>
+        <div class="table-wrap tall-scroll">
+          <table class="data-table" id="catalog-table">
+            <thead>
+              <tr>
+                <th>연도</th>
+                <th>이름 / SID</th>
+                <th>등급</th>
+                <th>기간</th>
+                <th>최대풍속 / 최저기압</th>
+                <th>평균 SST</th>
+                <th>누적연료(≥26.5)</th>
+                <th>최대냉각</th>
+                <th>23/24/25 평행우주</th>
+                <th>한반도</th>
+                <th>동작</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>NOAA OISST v2.1 (2023–2025) · NOAA NCEI IBTrACS v04r01 (WP) · NVIDIA GeForce RTX 5060 PyTorch 2.11+cu128</span>
+      <span>100% 오프라인 독립 실행 (Zero External CDN)</span>
+    </footer>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close" id="lightbox-close">✕ 닫기</button>
+      <img id="lightbox-img" src="" alt="확대 분석 차트" />
+      <p id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="web_data/summary_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
