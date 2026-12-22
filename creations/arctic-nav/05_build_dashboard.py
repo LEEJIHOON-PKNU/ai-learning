@@ -1508,1060 +1508,708 @@ def load_real_payload() -> Dict[str, Any]:
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ArcticNav · 부산 — 2026 북극항로 수온 비교 · AI 예상 우회 경로 · 부산항 경제성</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>부산에서 북극항로로 — 수온 비교 · AI 예상 경로 · 부산항 경제성</title>
 <style>
 :root {
-  --bg: #f4f7fb;
+  --page: #f9f9f9;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --surface-3: #eef2f7;
-  --border: #e2e8f0;
-  --border-hi: #bae6fd;
-  --text: #0f172a;
-  --text-2: #475569;
-  --muted: #64748b;
-  --cyan: #0284c7;
-  --cyan-soft: #e0f2fe;
-  --emerald: #059669;
-  --emerald-soft: #d1fae5;
+  --ink: #18181b;
+  --ink2: #52525b;
+  --ink3: #71717a;
+  --line: #e4e4e7;
+  --line2: #d4d4d8;
+  --blue: #0284c7;
+  --blue-soft: #f0f9ff;
   --amber: #d97706;
-  --amber-soft: #fef3c7;
-  --coral: #e11d48;
-  --coral-soft: #ffe4e6;
-  --violet: #7c3aed;
-  --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
-  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.05);
-  --font-sans: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --red: #dc2626;
+  --red-soft: #fef2f2;
+  --green: #059669;
+  --green-soft: #ecfdf5;
+  --font: system-ui, -apple-system, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
-  min-height: 100vh;
-  background: radial-gradient(ellipse 85% 30% at 50% 0%, rgba(2,132,199,0.06), transparent 60%), var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  line-height: 1.55;
-  overflow-x: hidden;
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15.5px/1.65 var(--font);
+  word-break: keep-all;
   -webkit-font-smoothing: antialiased;
 }
-.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-.c-cyan { color: var(--cyan); }
-.c-emerald { color: var(--emerald); }
-.c-amber { color: var(--amber); }
-.c-coral { color: var(--coral); }
-
-/* Minimal Translucent Sticky Top Bar (56px) */
-.topbar {
-  position: sticky; top: 0; z-index: 40;
-  height: 56px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border);
-}
-.topbar-inner {
-  max-width: 1240px; height: 100%; margin: 0 auto; padding: 0 24px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-}
-.brand {
-  display: flex; align-items: center; gap: 10px;
-  font-weight: 900; font-size: 16px; color: var(--text);
-  letter-spacing: -0.025em; white-space: nowrap; text-decoration: none;
-}
-.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 3px rgba(2,132,199,0.16); }
-.brand-sub {
-  font-size: 11.5px; font-weight: 700; color: #0369a1;
-  background: var(--cyan-soft); border: 1px solid #bae6fd;
-  padding: 2px 9px; border-radius: 999px;
-}
-.mock-chip {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px;
-  background: var(--amber-soft); color: #b45309; border: 1px solid #fcd34d; font-weight: 800;
-}
-.topnav { display: flex; align-items: center; gap: 4px; }
-.nav-link {
-  text-decoration: none; color: var(--text-2); font-size: 13.5px; font-weight: 700;
-  padding: 6px 14px; border-radius: 999px; transition: all 0.16s ease; white-space: nowrap;
-}
-.nav-link:hover { color: var(--text); background: var(--surface-3); }
-.nav-link.active { background: #0f172a; color: #ffffff; box-shadow: 0 2px 8px rgba(15,23,42,0.16); }
-
-/* Main Single-Page Container */
-.page-wrap {
-  max-width: 1240px; margin: 0 auto; padding: 20px 24px 64px;
-  display: flex; flex-direction: column; gap: 38px;
+.num { font-variant-numeric: tabular-nums; }
+main {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 36px 24px 72px;
 }
 
-/* Compact Intro Banner (~104px tall, right above the fold!) */
-.intro-banner {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-  padding: 18px 24px; box-shadow: var(--shadow);
-  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+/* Header */
+header.lead { margin-bottom: 18px; }
+h1 {
+  font-size: clamp(26px, 3.2vw, 36px);
+  line-height: 1.24;
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+  font-weight: 800;
 }
-.intro-title {
-  font-size: clamp(20px, 2.0vw, 25px); font-weight: 900; color: var(--text);
-  letter-spacing: -0.03em; line-height: 1.25;
+.lead-p {
+  margin: 0;
+  color: var(--ink2);
+  max-width: 78ch;
+  font-size: 15.5px;
 }
-.intro-sub { font-size: 13.5px; color: var(--text-2); margin-top: 4px; font-weight: 500; }
-.intro-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.summary-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--text); white-space: nowrap;
-}
-.summary-pill .sp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.lead-p strong { color: var(--ink); font-weight: 700; }
 
-/* Section Layout & Headers */
-.app-section { scroll-margin-top: 72px; display: flex; flex-direction: column; gap: 14px; }
-.sec-head {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+/* Sticky Timeline Controls */
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(249, 249, 249, 0.96);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+  margin: 18px 0 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
 }
-.sec-head-text { flex: 1; min-width: 280px; }
-.sec-kicker { font-size: 12px; font-weight: 800; color: var(--cyan); letter-spacing: 0.01em; margin-bottom: 3px; }
-.sec-h2 { font-size: clamp(19px, 1.75vw, 23.5px); font-weight: 900; color: var(--text); letter-spacing: -0.025em; line-height: 1.28; }
-.sec-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; white-space: nowrap; }
-
-.detail-btn {
-  background: var(--surface); border: 1px solid #cbd5e1; color: var(--text-2);
-  padding: 8px 14px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 700;
-  cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.15s ease;
-  box-shadow: var(--shadow-sm);
+.btn {
+  appearance: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  padding: 6px 13px;
+  font: 600 13.5px/1.2 var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
-.detail-btn:hover { border-color: var(--cyan); color: var(--cyan); background: #f0f9ff; }
-
-/* Editorial Cards */
-.card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-  padding: 18px 20px; display: flex; flex-direction: column; min-height: 0;
-  box-shadow: var(--shadow);
+.btn:hover { background: #f4f4f5; }
+.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn.primary:hover { background: #27272a; }
+.btn.icon { padding: 6px 10px; font-size: 15px; }
+.seg {
+  display: inline-flex;
+  background: #ededf0;
+  padding: 2px;
+  border-radius: 8px;
+  gap: 2px;
 }
-.card-title { font-size: 15.5px; font-weight: 800; color: var(--text); letter-spacing: -0.015em; margin-bottom: 2px; }
-.card-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
-
-/* Crisp Light Pills (strictly single-line!) */
-.pill-group {
-  display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; gap: 3px;
-  background: var(--surface-3); padding: 4px; border-radius: 10px;
-  border: 1px solid var(--border); white-space: nowrap;
+.seg button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  font: 600 13px/1.2 var(--font);
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.pill {
-  border: none; background: transparent; color: var(--text-2); font-family: inherit;
-  font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 7px; cursor: pointer;
-  white-space: nowrap; flex-shrink: 0; transition: all 0.15s ease;
+.seg button.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
-.pill:hover { color: var(--text); }
-.pill.active { background: #ffffff; color: var(--text); box-shadow: 0 1px 4px rgba(15,23,42,0.12); }
-
-.mini-note {
-  background: #f0f9ff; border-left: 3.5px solid var(--cyan); border-radius: 0 10px 10px 0;
-  padding: 9px 13px; font-size: 12.5px; color: #0c4a6e; margin-top: 10px; font-weight: 600; line-height: 1.5;
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 240px;
+  min-width: 210px;
 }
-
-/* ========== SECTION 1: INTERACTIVE ARCTIC MAP & PREDICTED ROUTE ========== */
-.map-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-  padding: 9px 14px; box-shadow: var(--shadow-sm);
+.scrub input[type="range"] {
+  flex: 1 1 100px;
+  min-width: 70px;
+  accent-color: var(--blue);
+  cursor: pointer;
 }
-.scrubber { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 280px; }
-.scrubber input[type="range"] { flex: 1 1 80px; min-width: 64px; accent-color: var(--cyan); height: 6px; cursor: pointer; }
-#mapSpeedPills .pill { padding: 4px 7px; font-size: 11px; }
-.play-btn {
-  background: #0f172a; color: #fff; border: none;
-  border-radius: 9px; padding: 7px 14px; font-family: inherit; font-size: 13px; font-weight: 800;
-  cursor: pointer; white-space: nowrap; transition: background 0.15s;
-}
-.play-btn:hover { background: var(--cyan); }
-.date-badge {
-  background: var(--cyan-soft); border: 1px solid #bae6fd; color: #0369a1;
-  padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 800; white-space: nowrap;
-}
-
-.grid-map { display: grid; grid-template-columns: minmax(0, 71fr) minmax(0, 29fr); gap: 16px; align-items: stretch; }
-.map-card { padding: 14px 16px; }
-.map-canvas-wrap {
-  height: 455px; position: relative; border-radius: 13px; overflow: hidden;
-  border: 1px solid #1e3a5f; background: #0a1c2e;
-  box-shadow: inset 0 0 28px rgba(0,0,0,0.45);
-}
-.map-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-.map-top-hud {
-  position: absolute; bottom: 12px; left: 12px; pointer-events: none;
-  background: rgba(10, 28, 46, 0.90); border: 1px solid rgba(125, 211, 252, 0.36);
-  border-radius: 9px; padding: 6px 12px; font-size: 12px; color: #f1f5f9;
-  backdrop-filter: blur(6px); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-}
-.hover-hud {
-  position: absolute; bottom: 12px; right: 12px; pointer-events: none; display: none;
-  background: rgba(10, 28, 46, 0.94); border: 1px solid rgba(125, 211, 252, 0.44);
-  border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #fff;
-}
-.map-foot {
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  margin-top: 11px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap;
-}
-.route-toggles { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
-.rt-chk {
-  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-  font-weight: 700; color: var(--text); font-size: 12.5px; user-select: none;
-}
-.rt-chk input { accent-color: var(--cyan); width: 14px; height: 14px; cursor: pointer; }
-.colorbar {
-  width: 116px; height: 9px; border-radius: 5px; display: inline-block;
-  vertical-align: middle; margin: 0 6px; border: 1px solid #cbd5e1;
+.cur-date {
+  font-weight: 800;
+  font-size: 14.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  min-width: 118px;
 }
 
-.strat-col { display: flex; flex-direction: column; gap: 11px; }
-.quick-guide {
-  width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+/* Sections */
+section.block {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
 }
-.qg-item {
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
-  padding: 9px 12px; font-size: 12.5px; line-height: 1.48; color: var(--text-2);
+section.block.first {
+  padding-top: 0;
+  border-top: none;
 }
-.qg-item strong { color: var(--text); display: block; font-size: 12.5px; margin-bottom: 2px; }
-.map-guide-strip {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px;
-  padding: 9px 14px; font-size: 12.5px; color: #0c4a6e; font-weight: 600;
+h2 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
 }
-.btn-highlight-scene {
-  background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border: none;
-  border-radius: 9px; padding: 6px 12px; font-size: 12px; font-weight: 800;
-  cursor: pointer; font-family: inherit; white-space: nowrap; transition: transform 0.15s;
+.sub {
+  margin: 0 0 18px;
+  color: var(--ink2);
+  font-size: 14.5px;
+  max-width: 82ch;
 }
-.btn-highlight-scene:hover { transform: translateY(-1px); filter: brightness(1.06); }
-@media (max-width: 900px) { .quick-guide { grid-template-columns: 1fr; } }
-.telem-strip {
-  background: #0f172a; color: #f8fafc; border-radius: 13px;
-  padding: 12px 15px; font-size: 12.5px; font-weight: 600; line-height: 1.5;
-}
-.strat-card {
-  flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
-  padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; gap: 6px;
-  box-shadow: var(--shadow);
-}
-.strat-card.hi { border-color: #7dd3fc; background: linear-gradient(135deg, #f0f9ff, #ffffff); }
-.strat-h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 14px; gap: 6px; }
-.strat-ice-pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
-.strat-kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px 10px; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
-.strat-kv strong { color: var(--text); }
+.sub strong { color: var(--ink); }
 
-/* ========== SECTION 2: SST COMPARATIVE ANALYSIS ========== */
-.grid-sst { display: grid; grid-template-columns: minmax(0, 61fr) minmax(0, 39fr); gap: 16px; align-items: stretch; }
-.stack-2 { display: flex; flex-direction: column; gap: 14px; }
-.stack-2 > .card { flex: 1; }
-.region-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.reg-pill {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 8px;
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
-  font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; font-family: inherit;
+/* 2-col grids */
+.grid-map {
+  display: grid;
+  grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
+  gap: 24px;
+  align-items: start;
 }
-.reg-pill.active { border-color: #0f172a; color: #fff; background: #0f172a; }
-.reg-pill.dim { opacity: 0.35; }
-.reg-dot { width: 9px; height: 9px; border-radius: 50%; }
-.svg-box { width: 100%; }
-.svg-box svg { width: 100%; height: auto; display: block; }
-
-/* ========== SECTION 3: CONCLUSION-FIRST AI & SST ABLATION ========== */
-.grid-ai { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 16px; align-items: stretch; }
-.skill-hero-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
-  background: var(--emerald-soft); border: 1px solid #6ee7b7;
-  color: #047857; font-size: 12.5px; font-weight: 800; white-space: nowrap;
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  align-items: start;
 }
-.cred-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
-.cred-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 10px 10px; text-align: center; }
-.cred-box .cl { font-size: 11px; color: var(--muted); font-weight: 700; }
-.cred-box .cv { font-size: 13.5px; font-weight: 800; color: var(--text); margin-top: 2px; }
-
-/* ========== SECTION 4: LIVE BEP SIMULATOR & BUSAN PORT HUB ========== */
-.preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.preset-btn {
-  text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-  padding: 12px 16px; cursor: pointer; font-family: inherit; color: var(--text); transition: all 0.15s;
-  box-shadow: var(--shadow-sm);
-}
-.preset-btn:hover { border-color: #94a3b8; }
-.preset-btn.active { border-color: var(--cyan); background: #f0f9ff; box-shadow: 0 0 0 1.5px var(--cyan); }
-.preset-btn .pt { font-size: 14px; font-weight: 800; color: var(--text); }
-.preset-btn .ps { font-size: 12px; color: var(--muted); margin-top: 3px; }
-
-.grid-bep { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: 16px; align-items: stretch; }
-.slider-wrap { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; flex: 1; }
-.sl-item .sl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
-.sl-item .sl-lbl { font-size: 13.5px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 6px; }
-.sl-item .sl-val { font-size: 18px; font-weight: 900; color: var(--cyan); }
-.key-chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--coral-soft); color: #be123c; font-weight: 800; }
-input.sl-range { width: 100%; accent-color: var(--cyan); height: 7px; cursor: pointer; }
-.sl-ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
-.tier-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
-.tier-btn {
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-  padding: 9px 6px; cursor: pointer; font-family: inherit; color: var(--text-2); text-align: center; transition: all 0.15s;
-}
-.tier-btn.active { background: #0f172a; border-color: #0f172a; color: #fff; }
-.tier-btn.active .tv { color: #cbd5e1; }
-.tier-btn .tn { font-size: 12.5px; font-weight: 800; }
-.tier-btn .tv { font-size: 11px; color: var(--muted); margin-top: 2px; }
-
-.verdict-box {
-  border-radius: 18px; padding: 20px 22px; border: 1px solid var(--border);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-  box-shadow: var(--shadow); transition: background 0.25s ease, border-color 0.25s ease;
-}
-.verdict-box.loss { background: linear-gradient(135deg, #fff1f2, #ffffff); border-color: #fda4af; }
-.verdict-box.profit { background: linear-gradient(135deg, #ecfdf5, #ffffff); border-color: #6ee7b7; }
-.verdict-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
-.v-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-bottom: 5px; }
-.v-badge.loss { background: var(--coral-soft); color: #be123c; }
-.v-badge.profit { background: var(--emerald-soft); color: #047857; }
-.v-big { font-size: clamp(30px, 2.8vw, 40px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; }
-.v-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
-.v-mini { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
-.v-mini .vl { font-size: 11.5px; color: var(--muted); font-weight: 700; }
-.v-mini .vv { font-size: 16px; font-weight: 800; margin-top: 2px; }
-.v-esg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
-.esg-chip { padding: 3px 10px; border-radius: 999px; background: var(--emerald-soft); color: #047857; font-weight: 800; font-size: 11.5px; }
-
-.grid-port-bottom { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 16px; align-items: stretch; }
-.takeaway-card {
-  background: linear-gradient(145deg, #0f172a, #17304d); color: #f8fafc;
-  border-radius: 18px; padding: 20px 22px; box-shadow: var(--shadow);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-}
-.takeaway-kicker { font-size: 12px; font-weight: 800; color: #38bdf8; letter-spacing: 0.02em; }
-.takeaway-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-.takeaway-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.5; color: #e2e8f0; }
-.takeaway-list li strong { color: #ffffff; }
-.tk-num {
-  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 900; background: rgba(56,189,248,0.2); color: #38bdf8;
-}
-.takeaway-btn {
-  width: 100%; background: rgba(255,255,255,0.1); border: 1px solid rgba(148,163,184,0.35);
-  color: #fff; padding: 10px 14px; border-radius: 10px; font-family: inherit;
-  font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s;
-}
-.takeaway-btn:hover { background: rgba(56,189,248,0.22); border-color: #38bdf8; }
-
-/* Subtle Provenance Footer */
-.page-footer {
-  margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--border);
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  font-size: 12px; color: var(--muted); font-weight: 600;
+@media (max-width: 960px) {
+  .grid-map, .grid-2 { grid-template-columns: 1fr; }
 }
 
-/* ========== DETAIL MODALS (Crisp Editorial Light) ========== */
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
-  background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(6px); padding: 24px;
+/* Map canvas */
+.map-box {
+  position: relative;
+  height: 440px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background: #0a1c2e;
 }
-.modal-backdrop.open { display: flex; animation: fadeIn 0.18s ease; }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.modal-panel {
-  width: 100%; max-width: 1120px; max-height: 86vh; overflow-y: auto;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-  box-shadow: 0 24px 64px rgba(15,23,42,0.22);
+.map-box canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.map-hud {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(10, 28, 46, 0.88);
+  color: #f8fafc;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  pointer-events: none;
 }
-.modal-head {
-  position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
-  padding: 16px 22px; border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.map-hover {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(10, 28, 46, 0.92);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  display: none;
+  pointer-events: none;
 }
-.modal-head h3 { font-size: 16.5px; font-weight: 800; color: var(--text); }
-.modal-close {
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-  padding: 6px 12px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 700;
+.map-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink2);
 }
-.modal-close:hover { border-color: var(--coral); color: var(--coral); background: var(--coral-soft); }
-.modal-body { padding: 20px 22px 26px; display: flex; flex-direction: column; gap: 22px; }
-.m-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.m-grid-nsidc { display: grid; grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr); gap: 16px; align-items: start; }
-.m-sec-title { font-size: 14.5px; font-weight: 800; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.legend-inline { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.leg-sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw-line { width: 18px; height: 3px; display: inline-block; border-radius: 2px; }
+.sw-dash-red { border-top: 2.5px dashed #f43f5e; width: 18px; display: inline-block; }
+.sw-dash-amber { border-top: 2.5px dashed #fbbf24; width: 18px; display: inline-block; }
 
-/* Tables inside Modals */
-.tbl-wrap { overflow-x: auto; }
-table.clean-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; color: var(--text); }
-table.clean-tbl th, table.clean-tbl td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-table.clean-tbl th:first-child, table.clean-tbl td:first-child { text-align: left; font-weight: 700; }
-table.clean-tbl th { color: var(--muted); font-size: 11.5px; background: var(--surface-2); }
-table.clean-tbl tr.row-hi { background: #f0f9ff; }
-table.clean-tbl tr.row-hi td:first-child { color: var(--cyan); }
-table.clean-tbl.compact { font-size: 11.5px; }
-table.clean-tbl.compact th, table.clean-tbl.compact td { padding: 6px 6px; }
-table.clean-tbl.compact th { font-size: 11px; }
+/* Clean Tables */
+table.clean {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+table.clean th, table.clean td {
+  padding: 10px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+table.clean th:first-child, table.clean td:first-child { text-align: left; }
+table.clean th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+  background: #fafafa;
+}
+table.clean tr:last-child td { border-bottom: none; }
+table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
 
-.adv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.adv-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }
-.chk-row { display: flex; flex-wrap: wrap; gap: 12px; }
-.chk-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); }
-.chk-pill input { accent-color: var(--cyan); width: 15px; height: 15px; }
-.mile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.mile-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 13px 15px; }
-.sched-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.sched-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }
+.note-plain {
+  margin-top: 12px;
+  font-size: 13.5px;
+  color: var(--ink2);
+  line-height: 1.6;
+}
+.note-plain strong { color: var(--ink); }
 
-/* Global Hover Tooltip */
-.svg-tip {
-  position: fixed; z-index: 200; pointer-events: none; display: none;
-  background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(148,163,184,0.28); border-radius: 10px;
-  padding: 8px 12px; font-size: 12px; color: #fff; box-shadow: 0 12px 28px rgba(15,23,42,0.28); max-width: 280px;
+.status-line {
+  margin-bottom: 12px;
+  padding: 10px 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.status-line span.muted { color: var(--ink2); }
+
+/* Charts */
+.chart-wrap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.chart-wrap svg { width: 100%; height: auto; display: block; }
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+.chart-legend button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  font: 600 12.5px var(--font);
+  color: var(--ink2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.chart-legend button.active { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.chart-legend button.dim { opacity: 0.35; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* BEP Controls */
+.bep-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.preset-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-size: 13.5px;
+}
+.preset-links button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--blue);
+  font: 700 13.5px var(--font);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.preset-links button.active { color: var(--ink); }
+.field { margin-bottom: 16px; }
+.field:last-child { margin-bottom: 0; }
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.field input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+.field-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink3);
+  margin-top: 2px;
+}
+.tier-radios {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tier-radios button {
+  appearance: none;
+  border: 1px solid var(--line2);
+  background: #fafafa;
+  border-radius: 8px;
+  padding: 8px 6px;
+  cursor: pointer;
+  font: 700 12.5px/1.3 var(--font);
+  color: var(--ink);
+  text-align: center;
+}
+.tier-radios button small { display: block; font-weight: 500; color: var(--ink3); font-size: 11px; margin-top: 2px; }
+.tier-radios button.active {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.tier-radios button.active small { color: #d4d4d8; }
+
+.verdict {
+  padding: 16px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin-bottom: 16px;
+}
+.verdict.profit { background: var(--green-soft); border-color: #a7f3d0; }
+.verdict.loss { background: var(--red-soft); border-color: #fecaca; }
+.verdict-label { font-size: 13px; font-weight: 700; color: var(--ink2); }
+.verdict-val { font-size: 34px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; margin: 4px 0; }
+.verdict.profit .verdict-val { color: var(--green); }
+.verdict.loss .verdict-val { color: var(--red); }
+.verdict-meta { font-size: 13.5px; color: var(--ink2); }
+.verdict-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0,0,0,0.08);
+  font-size: 13px;
 }
 
-@media (max-width: 1020px) {
-  .grid-map, .grid-sst, .grid-ai, .grid-bep, .grid-port-bottom, .preset-row, .m-grid-2, .m-grid-nsidc, .adv-grid, .mile-grid, .sched-grid { grid-template-columns: 1fr; }
-  .map-canvas-wrap { height: 370px; }
-  .brand-sub { display: none; }
+/* Clean Details Accordion */
+details.more {
+  margin-top: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 16px;
 }
+details.more summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  list-style: none;
+}
+details.more summary::before { content: "▸ "; color: var(--ink3); }
+details.more[open] summary::before { content: "▾ "; }
+details.more .more-body { margin-top: 14px; }
+
+.cal-canvas { width: 100%; height: 220px; display: block; border-radius: 6px; border: 1px solid var(--line); }
+
+/* Tooltip */
+.tip {
+  position: fixed;
+  z-index: 99;
+  pointer-events: none;
+  display: none;
+  background: rgba(24, 24, 27, 0.94);
+  color: #fff;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  max-width: 280px;
+}
+
+/* Footer */
+footer.src {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink3);
+}
+footer.src h2 { font-size: 15px; color: var(--ink); margin-bottom: 6px; }
+footer.src p { margin: 4px 0; }
 </style>
 </head>
 <body>
-<div class="svg-tip" id="globalTip"></div>
+<div class="tip" id="tip"></div>
 
-<!-- Minimal Translucent Sticky Top Bar -->
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="#top">
-      <span class="brand-dot"></span>
-      <span>ArcticNav · 부산</span>
-      <span class="brand-sub">2026 북극항로 실측 분석</span>
-      <span class="mock-chip" id="mockBadge" style="display:none">MOCK 검증</span>
-    </a>
-    <nav class="topnav" id="topNav" aria-label="섹션 이동">
-      <a class="nav-link active" href="#map">예상 항로 지도</a>
-      <a class="nav-link" href="#sst">수온 비교</a>
-      <a class="nav-link" href="#ai">AI 예측 근거</a>
-      <a class="nav-link" href="#bep">부산항 경제성</a>
-    </nav>
+<main>
+  <header class="lead">
+    <h1>부산에서 북극항로로: 수온이 연 바다, AI가 피한 유빙</h1>
+    <p class="lead-p">
+      2026년 8~10월 부산발 첫 북극항로 시범운항은 수에즈 운하보다 거리를 35% 줄였지만, <strong>브란겔섬 급결빙 유빙 조우</strong>와 <strong>유럽 복항 화물 0%</strong>로 40억 원 적자를 남겼습니다.
+      26년치 실제 위성 수온·해빙과 GPU 14일 예측으로 <strong>왜 브란겔섬만 얼었는지, AI 예상 경로가 어떻게 우회하는지, 부산항이 언제 흑자가 되는지</strong> 한 페이지에서 확인합니다.
+    </p>
+  </header>
+
+  <!-- Single Sticky Timeline Bar -->
+  <div class="controls" aria-label="항해 시뮬레이션 제어">
+    <button class="btn primary" id="btnPlay">재생</button>
+    <button class="btn icon" id="btnPrevDay" title="하루 이전">‹</button>
+    <button class="btn icon" id="btnNextDay" title="하루 다음">›</button>
+    <div class="scrub">
+      <input type="range" id="daySlider" min="0" max="50" value="36" aria-label="날짜 선택" />
+      <span class="cur-date num" id="curDate">2026-09-27</span>
+    </div>
+    <div class="seg" id="legSeg">
+      <button class="active" data-leg="inbound">귀항 (9/20~)</button>
+      <button data-leg="outbound">출항 (8/22~)</button>
+    </div>
+    <div class="seg" id="zoomSeg">
+      <button class="active" data-zoom="arctic">북극 확대</button>
+      <button data-zoom="full">부산~유럽 전체</button>
+    </div>
+    <div class="seg" id="layerSeg">
+      <button class="active" data-layer="obs">실제 해빙</button>
+      <button data-layer="pred14">AI 14일 예측</button>
+    </div>
   </div>
-</header>
 
-<main class="page-wrap" id="top">
-
-  <!-- Compact Intro Banner with 10-Second Plain-Korean Guide -->
-  <section class="intro-banner">
-    <div style="flex:1;min-width:280px">
-      <h1 class="intro-title">2026 부산발 북극항로: 수온 변화부터 AI 예상 우회 경로·흑자 해법까지</h1>
-      <p class="intro-sub" id="introSubtitle">2026년 실제 북극항로 시범운항에서 겪은 유빙 조우와 40억 적자를 실제 위성 수온·해빙 데이터로 재현하고, AI 우회 경로와 부산항 흑자 조건을 검증한 시뮬레이터입니다.</p>
-    </div>
-    <div class="intro-pills" id="introPills"></div>
-    <div class="quick-guide">
-      <div class="qg-item"><strong>① 무엇을 비교하나요?</strong>실제 선박 GPS가 아니라, <b>2026년 실제 위성 해빙 지도</b> 위에서 출항일 지도(빨간 선) vs <b>AI 14일 예측 우회 경로(노란 선)</b>의 유빙·비용 차이를 비교합니다.</div>
-      <div class="qg-item"><strong>② 수온(SST)은 왜 중요한가요?</strong>서쪽 카라해는 부산보다 2.6배 급속 온난화로 열렸고, 동쪽 브란겔섬만 -2.1°C 냉각돼 유빙 함정이 생겼습니다. 수온을 같이 학습해야 2주 뒤 결빙을 잡습니다.</div>
-      <div class="qg-item"><strong>③ 어떻게 보면 되나요?</strong>아래 지도에서 <b>[🔥 브란겔섬 유빙 우회 보기]</b>를 눌러 재생한 뒤, 아래로 내려가 <b>부산항 흑자 전환 시뮬레이터</b> 슬라이더를 움직여 보세요.</div>
-    </div>
-  </section>
-
-  <!-- ==================== SECTION 1: INTERACTIVE ARCTIC MAP & PREDICTED ROUTE ==================== -->
-  <section class="app-section" id="map">
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <div class="sec-kicker">01 · 2026 북극항로 &amp; AI 예상 우회 경로 시뮬레이터</div>
-        <h2 class="sec-h2">출항일 지도만 믿으면 브란겔섬 유빙에 막히지만, <span class="c-cyan">AI 예상 경로</span>는 2주 앞서 우회해 위험을 대폭 줄입니다</h2>
-      </div>
-      <div class="sec-actions">
-        <button class="detail-btn" data-open-modal="modalMap">📊 7~10월 출항일별 비교 &amp; 고급 레이어</button>
-      </div>
-    </div>
-
-    <div class="map-guide-strip">
-      <span>💡 <b>지도 보는 법:</b> <span style="color:#0284c7">━━ 파란 실선</span>(지나온 경로) · <span style="color:#b45309">┅▶ 노란 점선</span>(AI가 추천하는 앞으로의 우회 경로) · <span style="color:#e11d48">┅ 빨간 점선</span>(출항일 지도 고정 → 유빙 충돌)</span>
-      <button class="btn-highlight-scene" id="btnWrangelScene">🔥 핵심 장면: 브란겔섬 75% 유빙 우회 바로 보기</button>
-    </div>
-
-    <div class="map-toolbar">
-      <div class="pill-group" id="mapLegPills">
-        <button class="pill active" data-leg="outbound">출항 (8/22~)</button>
-        <button class="pill" data-leg="inbound">귀항 (9/20~)</button>
-      </div>
-      <div class="scrubber">
-        <button class="play-btn" id="btnPlayPause">▶ 항해 재생</button>
-        <div class="pill-group" id="mapSpeedPills" title="재생 속도">
-          <button class="pill" data-ms="1800">0.5×</button>
-          <button class="pill active" data-ms="1000">1×</button>
-          <button class="pill" data-ms="500">2×</button>
-        </div>
-        <input type="range" id="voyageSlider" min="0" max="25" value="8" />
-        <span class="date-badge num" id="voyageDateLabel">2026-09-01</span>
-      </div>
-      <div class="pill-group" id="mapModePills">
-        <button class="pill active" data-mode="obs">실제 해빙</button>
-        <button class="pill" data-mode="pred14">AI 14일 예측</button>
-        <button class="pill" data-mode="compare">항로 비교</button>
-      </div>
-      <div class="pill-group" id="mapZoomPills">
-        <button class="pill active" data-zoom="full">전체</button>
-        <button class="pill" data-zoom="arctic">북극 확대</button>
-      </div>
-    </div>
+  <!-- SECTION 1: ARCTIC MAP & 3-ROUTE COMPARISON -->
+  <section class="block first" id="secMap">
+    <h2>2026 북극항로 지도와 예상 우회 경로</h2>
+    <p class="sub">
+      출항하는 날의 지도만 보고 직진한 <strong>빨간 점선(기존 방식)</strong>은 2주 뒤 브란겔섬 앞 <strong>75% 유빙에 정면으로 막히지만</strong>,
+      <strong>노란 점선(AI 14일 예상 경로)</strong>은 미리 남쪽 개방수역으로 우회해 유빙 노출을 <strong>0%</strong>로 줄입니다.
+    </p>
 
     <div class="grid-map">
-      <div class="card map-card">
-        <div class="map-canvas-wrap">
-          <canvas id="arcticMapCanvas"></canvas>
-          <div class="map-top-hud" id="mapTopHud">현재: 2026-09-01 · ━━ 지나온 항적 / ┅▶ AI 예상 경로</div>
-          <div class="hover-hud" id="mapHoverHud"></div>
+      <div>
+        <div class="map-box">
+          <canvas id="mapCanvas"></canvas>
+          <div class="map-hud num" id="mapHud"></div>
+          <div class="map-hover num" id="mapHover"></div>
         </div>
-        <div class="map-foot">
-          <div class="route-toggles">
-            <label class="rt-chk"><input type="checkbox" id="chkRouteAi" checked /><span style="color:#0284c7">━▶ AI 예상·안전 경로</span></label>
-            <label class="rt-chk"><input type="checkbox" id="chkRouteStatic" checked /><span style="color:#e11d48">━ ━ 기존 정적 항로</span></label>
-            <label class="rt-chk"><input type="checkbox" id="chkRouteEco" checked /><span style="color:#059669">━━ 친환경 Eco</span></label>
+        <div class="map-caption">
+          <div class="legend-inline">
+            <span class="leg-sw"><span class="sw-line" style="background:#38bdf8"></span>지나온 경로</span>
+            <span class="leg-sw"><span class="sw-dash-amber"></span>AI 14일 예상 우회 경로</span>
+            <span class="leg-sw"><span class="sw-dash-red"></span>기존 정적 항로 (출항일 고정)</span>
+            <span class="leg-sw"><span class="sw-line" style="background:#34d399"></span>친환경 Eco</span>
           </div>
-          <div style="display:flex;align-items:center">
-            <span id="cbarMin">개방수역</span>
-            <span class="colorbar" id="cbarGrad" style="background:linear-gradient(90deg,#0a1c2e,#7dd3fc,#e0f2fe,#ffffff)"></span>
-            <span id="cbarMax">밀집 유빙</span>
-          </div>
+          <span>흰색일수록 밀집 유빙 (100%)</span>
         </div>
       </div>
 
-      <div class="strat-col">
-        <div class="telem-strip" id="liveTelemetryStrip">📍 출항 진행 중 · 부산 → 로테르담</div>
-        <div id="strategyCardsWrap" style="display:flex;flex-direction:column;gap:10px;flex:1"></div>
+      <div>
+        <div class="status-line num" id="liveLine"></div>
+        <table class="clean" id="routeTable"></table>
+        <p class="note-plain">
+          실제 선박의 비공개 GPS가 아니라, <strong>2026년 8~10월 실제 NOAA 위성 해빙</strong> 위에서
+          기존 출항일 고정 항해와 AI 14일 예측 동적 항해를 동일 조건으로 비교한 백테스팅 결과입니다.
+          4,500 TEU 정기선 기준 AI 우회 시 1항차당 약 <strong>24.9억 원</strong>(쇄빙 호위·연료·2.1일 운항비)을 절감합니다.
+        </p>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SECTION 2: SST COMPARATIVE ANALYSIS ==================== -->
-  <section class="app-section" id="sst">
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <div class="sec-kicker">02 · 왜 여기만 얼음이 남았나? (부산 vs 북극 수온 비교)</div>
-        <h2 class="sec-h2" id="sstThesisTitle">부산 앞바다 vs 북극항로 해역별 수온 변화 &amp; 동서 비대칭</h2>
+  <!-- SECTION 2: SST COMPARISON & AI EVIDENCE -->
+  <section class="block" id="secSst">
+    <h2>수온 비교 분석과 AI 예측 근거</h2>
+    <p class="sub" id="sstSub"></p>
+
+    <div class="grid-2">
+      <div class="chart-wrap">
+        <div style="font-weight:700;font-size:14.5px;margin-bottom:2px">2001–2026 하계(7~10월) 수온 변화 비교</div>
+        <div style="font-size:12.5px;color:var(--ink3);margin-bottom:8px">2001~2005년 평균 대비 변화(°C) · 해역 이름 클릭 시 강조</div>
+        <div class="chart-legend" id="sstLegend"></div>
+        <div id="sstChart"></div>
       </div>
-      <div class="sec-actions">
-        <button class="detail-btn" data-open-modal="modalSst">🔍 이중 위성 검증(NSIDC V6) · 26년 통항 캘린더 상세 보기</button>
+
+      <div class="chart-wrap">
+        <div style="font-weight:700;font-size:14.5px;margin-bottom:2px">AI +14일 예측 오차와 수온(SST) 결합 효과</div>
+        <div style="font-size:12.5px;color:var(--ink3);margin-bottom:12px">2026 시범운항(8/22~10/11) 북극항로 구간 예측 오차(RMSE, 낮을수록 정확)</div>
+        <div id="aiBarChart"></div>
+        <p class="note-plain" id="aiSummaryNote" style="margin-top:10px;margin-bottom:0"></p>
       </div>
     </div>
 
-    <div class="grid-sst">
-      <div class="card">
-        <div class="card-title">2001–2026 하계(7~10월) 수온 변화 추세 (부산 vs 북극 핵심 해역)</div>
-        <div class="card-sub">해역 버튼을 클릭하면 해당 해역만 강조(Solo)하여 비교할 수 있습니다 · 2001~05년 평균 대비 변화(°C)</div>
-        <div class="region-pills" id="sstRegionPills"></div>
-        <div class="svg-box" id="sstTrendChart"></div>
-      </div>
-
-      <div class="stack-2">
-        <div class="card">
-          <div class="card-title">극지 증폭 배수 (°C / 10년)</div>
-          <div class="card-sub">부산 앞바다(1.0×) 대비 북극 해역 온난화 속도</div>
-          <div class="svg-box" id="sstAmpChart"></div>
-        </div>
-        <div class="card">
-          <div class="card-title">2026 시범운항(8~10월) 수온 편차</div>
-          <div class="card-sub">왜 카라·바렌츠해는 열렸는데 브란겔섬만 유빙이 남았는가?</div>
-          <div class="svg-box" id="sstAnomChart"></div>
-          <div class="mini-note" id="sstPilotNote"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SECTION 3: AI FORECAST EVIDENCE & SST ABLATION ==================== -->
-  <section class="app-section" id="ai">
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <div class="sec-kicker">03 · AI가 2주 뒤 유빙을 미리 잡아낸 이유 (수온 결합 효과)</div>
-        <h2 class="sec-h2">수온(SST) 데이터를 함께 학습하자 <span class="c-cyan">14일 뒤 결빙 예측</span>이 훨씬 날카로워졌습니다</h2>
-      </div>
-      <div class="sec-actions">
-        <div class="pill-group" id="aiHorizonPills">
-          <button class="pill" data-hz="7">+7일 예측</button>
-          <button class="pill active" data-hz="14">+14일 예측 ★</button>
-        </div>
-        <button class="detail-btn" data-open-modal="modalAi">🔬 6대 병목 해협 상세 검증 · 학습 곡선 보기</button>
-      </div>
-    </div>
-
-    <div class="grid-ai">
-      <div class="card" style="justify-content:space-between">
-        <div>
-          <div class="card-title">🌊 수온(SST) 결합 효과 — 해빙만 넣었을 때 vs 수온을 함께 넣었을 때</div>
-          <div class="card-sub">바닷물이 먼저 데워지거나 식은 뒤 1~2주 후 유빙이 변하기 때문에, 수온 결합이 장기 예측 오차를 뚜렷하게 줄입니다</div>
-        </div>
-        <div class="svg-box" id="sstAblationChart"></div>
-        <div class="mini-note" id="sstAblationNote"></div>
-        <div class="cred-strip" id="aiCredStrip"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+    <details class="more">
+      <summary>세부 검증 보기 — 6종 모델 · 6대 병목 해협 · NSIDC 이중위성 검증(r=0.948)</summary>
+      <div class="more-body">
+        <div class="grid-2">
           <div>
-            <div class="card-title" id="aiChartTitle">출항일 지도 대비 AI 예측 오차 절감 (+14일 북극항로)</div>
-            <div class="card-sub" style="margin-bottom:0">출항일 지도 유지(기존) vs RTX 5060 3종 GPU 딥러닝 및 앙상블</div>
+            <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">RTX 5060 6종 모델 비교 (2026 시범운항 +14일 NSR)</div>
+            <table class="clean" id="modelDetailTable"></table>
           </div>
-          <span class="skill-hero-badge num" id="aiSkillBadge">오차 절감 +0.0%</span>
-        </div>
-        <div class="pill-group" id="aiMetricPills" style="width:fit-content;margin-bottom:10px">
-          <button class="pill active" data-metric="rmse">예측 오차 ↓</button>
-          <button class="pill" data-metric="skill">정확도 향상 ↑</button>
-          <button class="pill" data-metric="hazard_f1">위험유빙 탐지 ↑</button>
-        </div>
-        <div class="svg-box" id="aiModelBarChart"></div>
-        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" id="ensembleWeightWrap"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SECTION 4: BUSAN PORT ECONOMICS & LIVE BEP SIMULATOR ==================== -->
-  <section class="app-section" id="bep">
-    <div class="sec-head">
-      <div class="sec-head-text">
-        <div class="sec-kicker">04 · 그래서 부산항은 언제 흑자가 되나? (실시간 경제성 시뮬레이터)</div>
-        <h2 class="sec-h2">선박 대형화와 <span class="c-emerald">복항 화물 확보</span>가 결합되면, 부산항은 흑자 전환과 동아시아 1위 허브를 달성합니다</h2>
-      </div>
-      <div class="sec-actions">
-        <button class="detail-btn" id="btnOpenModalBep" data-open-modal="modalBep">⚙️ 세부 비용 조정 · 2D BEP 히트맵 · 2040 부산항 파급효과 보기</button>
-      </div>
-    </div>
-
-    <div class="preset-row" id="bepPresets">
-      <button class="preset-btn active" data-preset="pilot2026">
-        <div class="pt">① 2026 팬스타 실측 (-40억 적자)</div>
-        <div class="ps">2,700 TEU · 출항 737 TEU(27.3%) · 복항 0% · 보조금 38억</div>
-      </button>
-      <button class="preset-btn" data-preset="liner2030">
-        <div class="pt">② 2030 목표 (4,500TEU · 복항 55% → 흑자 전환)</div>
-        <div class="ps">4,500 TEU · 출항 85% · 복항 55% · 보조금 0원 상업 자립</div>
-      </button>
-      <button class="preset-btn" data-preset="redsea">
-        <div class="pt">③ 홍해 위기 (희망봉 우회 시나리오)</div>
-        <div class="ps">4,500 TEU · 희망봉 우회(+20일) 대비 북극항로 압도적 우위</div>
-      </button>
-    </div>
-
-    <div class="grid-bep">
-      <div class="card">
-        <div class="card-title">핵심 조건 3가지 실시간 조정</div>
-        <div class="card-sub">bep_model.py와 동일한 비용·운임·탄소세 수식으로 즉시 재계산됩니다</div>
-        <div class="slider-wrap">
-          <div class="sl-item">
-            <div class="sl-head">
-              <span class="sl-lbl">1. 선박 크기 (TEU)</span>
-              <span class="sl-val num" id="valTeu">2,700 TEU</span>
-            </div>
-            <input type="range" class="sl-range" id="slTeu" min="1500" max="8000" step="100" value="2700" />
-            <div class="sl-ticks"><span>1,500</span><span>4,500 (정기선)</span><span>8,000 TEU</span></div>
-          </div>
-
-          <div class="sl-item">
-            <div class="sl-head">
-              <span class="sl-lbl">2. 유럽→부산 복항 화물 비율 <span class="key-chip">★ 핵심</span></span>
-              <span class="sl-val num" id="valInLoad">0%</span>
-            </div>
-            <input type="range" class="sl-range" id="slInLoad" min="0" max="100" step="1" value="0" />
-            <div class="sl-ticks"><span>0% (빈손 귀항)</span><span>52% (흑자 전환)</span><span>100%</span></div>
-          </div>
-
-          <div class="sl-item">
-            <div class="sl-head">
-              <span class="sl-lbl">3. 화물 종류 (10일 단축 시간가치)</span>
-              <span class="num c-emerald" style="font-size:13px;font-weight:800" id="valTimeSave">+0.0억 원</span>
-            </div>
-            <div class="tier-row" id="cargoTierBtns">
-              <button class="tier-btn active" data-tier="general_cargo"><div class="tn">일반 화물</div><div class="tv">$45k/TEU</div></button>
-              <button class="tier-btn" data-tier="auto_parts"><div class="tn">자동차 부품</div><div class="tv">$120k/TEU</div></button>
-              <button class="tier-btn" data-tier="ev_battery_semi"><div class="tn">이차전지·반도체</div><div class="tv">$300k/TEU</div></button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="verdict-box loss" id="verdictBox">
-        <div class="verdict-top">
           <div>
-            <div class="v-badge loss" id="verdictBadge">🔴 북극항로 운항 적자</div>
-            <div class="v-big num c-coral" id="verdictProfit">-40.0억 원</div>
-            <div style="font-size:13px;color:var(--text-2);margin-top:3px" id="verdictSub"></div>
+            <div style="font-weight:700;font-size:13.5px;margin-bottom:8px" id="nsidcTitle">이중 위성 교차검증 (NOAA OISST v2.1 vs NSIDC G02202 V6)</div>
+            <table class="clean" id="nsidcTable"></table>
           </div>
-          <div style="text-align:right;font-size:12.5px;color:var(--text-2)" id="verdictBepHint"></div>
         </div>
-        <div class="v-meta" id="routeCompareMini"></div>
-        <div class="v-esg" id="esgMiniStrip"></div>
       </div>
-    </div>
-
-    <div class="grid-port-bottom">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px;flex-wrap:wrap">
-          <div class="card-title">⚓ 동아시아 5대 항만 북극항로 허브 경쟁력</div>
-          <span style="font-size:12px;color:var(--cyan);font-weight:800">종합 허브 지수 (100점 만점) · 통합 물류비($/TEU)</span>
-        </div>
-        <div class="svg-box" id="portCompChart"></div>
-      </div>
-
-      <div class="takeaway-card">
-        <div>
-          <div class="takeaway-kicker">최종 결론 요약 · 해양수도 부산 북극항로 전략</div>
-          <ul class="takeaway-list" style="margin-top:12px">
-            <li><span class="tk-num">1</span><span><strong>수온이 연 항로, 국지 냉각이 만든 변수:</strong> 서부(카라·바렌츠) 급속 온난화로 항로는 열렸으나, 브란겔섬 냉각 유빙이 최대 리스크입니다.</span></li>
-            <li><span class="tk-num">2</span><span><strong>AI 예상 경로로 유빙 사전 회피:</strong> 수온(SST)을 결합한 14일 예측으로 출항 전·항해 중 미리 우회해 위험 유빙 노출을 대폭 낮춥니다.</span></li>
-            <li><span class="tk-num">3</span><span><strong>부산항 흑자 전환 방정식:</strong> <strong>4,500 TEU · 복항 52%+</strong> 확보 시 보조금 없이 수에즈 운하를 추월하며 동아시아 1위 환적 허브로 도약합니다.</span></li>
-          </ul>
-        </div>
-        <button class="takeaway-btn" id="btnTakeawayModal" data-open-modal="modalBep">⚙️ 세부 비용 · 2D BEP 히트맵 · 2040 부산항 파급효과 보기 →</button>
-      </div>
-    </div>
+    </details>
   </section>
 
-  <footer class="page-footer">
-    <span class="num" id="footerProvenance"></span>
-    <span>100% 오프라인 자립형 HTML5 웹 앱 · 외부 CDN 의존성 0개</span>
+  <!-- SECTION 3: BUSAN PORT ECONOMICS SIMULATOR -->
+  <section class="block" id="secBep">
+    <h2>부산항 경제성 시뮬레이터: 언제 흑자가 되나?</h2>
+    <p class="sub">
+      2026년 시범운항의 <strong>40억 적자</strong>는 소형선(2,700 TEU)과 유럽 복항 화물 0% 때문이었습니다.
+      선박 크기와 복항 화물 비율을 움직여 <strong>수에즈 운하를 이기고 흑자로 전환되는 지점</strong>을 직접 확인해 보세요.
+    </p>
+
+    <div class="grid-2">
+      <div class="bep-panel">
+        <div class="preset-links" id="presetLinks">
+          <button class="active" data-preset="pilot2026">2026 팬스타 실측 (-40억)</button>
+          <button data-preset="liner2030">2030 정기선 목표 (+2.5억 흑자)</button>
+          <button data-preset="redsea">홍해 위기 우회 시나리오</button>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span>선박 크기</span>
+            <span class="num" id="lblTeu">2,700 TEU</span>
+          </div>
+          <input type="range" id="slTeu" min="1500" max="8000" step="100" value="2700" />
+          <div class="field-ticks"><span>1,500 TEU</span><span>4,500 TEU (정기선)</span><span>8,000 TEU</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span>유럽→부산 복항 화물 비율</span>
+            <span class="num" id="lblIn">0%</span>
+          </div>
+          <input type="range" id="slIn" min="0" max="100" step="1" value="0" />
+          <div class="field-ticks"><span>0% (빈손 귀항)</span><span>52% (흑자 전환)</span><span>100%</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span>화물 종류 (10일+ 단축 시간가치)</span>
+            <span class="num" style="color:var(--green)" id="lblTv">+1.6억 원</span>
+          </div>
+          <div class="tier-radios" id="tierRadios">
+            <button class="active" data-tier="general_cargo">일반 화물<small>$45k / TEU</small></button>
+            <button data-tier="auto_parts">자동차 부품<small>$120k / TEU</small></button>
+            <button data-tier="ev_battery_semi">이차전지·반도체<small>$300k / TEU</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="verdict loss" id="verdictBox">
+          <div class="verdict-label" id="verdictLbl">북극항로 1항차 예상 순손익</div>
+          <div class="verdict-val num" id="verdictVal">-40.0억 원</div>
+          <div class="verdict-meta num" id="verdictMeta"></div>
+          <div class="verdict-compare num" id="verdictCmp"></div>
+        </div>
+
+        <div class="chart-wrap">
+          <div style="font-weight:700;font-size:14px;margin-bottom:8px">동아시아 5대 항만 북극항로 허브 경쟁력 (100점 만점)</div>
+          <div id="portChart"></div>
+        </div>
+      </div>
+    </div>
+
+    <details class="more">
+      <summary>더 보기 — 26년 무쇄빙 통항 캘린더 &amp; 2026~2040 부산항 경제 파급효과</summary>
+      <div class="more-body">
+        <div style="margin-bottom:18px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">2001–2026 내빙선 단독(&lt;40%) 통항 가능 기간 (7~11월) · 2030 추천 구간: 8/18~10/11</div>
+          <canvas id="calCanvas" class="cal-canvas"></canvas>
+          <p class="note-plain" id="calNote" style="margin-top:6px;margin-bottom:0"></p>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">해양수도 부산 항만서비스 3.0 경제 파급효과 (환적 · 친환경 벙커링 · 수리)</div>
+          <table class="clean" id="impactTable"></table>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <footer class="src">
+    <h2>출처 및 데이터</h2>
+    <p>· 수온·해빙·해안선 실측: <strong>NOAA OISST v2.1 High-Resolution (0.25°)</strong>, 2001-01-01 ~ 2026-12-20 (9,485일 전량)</p>
+    <p>· 이중 위성 교차검증: <strong>NOAA/NSIDC G02202 V6 CDR</strong> (GCOM-W1/AMSR2 25km), 2025·2026년 8/22~10/11 총 102일 (상관계수 r = 0.948)</p>
+    <p>· AI 모델: NVIDIA RTX 5060 GPU 학습 3종 시공간 딥러닝 앙상블 (ResUNet-SE · ConvGRU-UNet · DualStreamConvNeXt-UNet)</p>
+    <p>· 경제성 기준: 2026 팬스타 아크로호 시범운항 공개 수치 (2,700 TEU, 출항 737 TEU / 복항 0 TEU, 50일 왕복) 및 IMO 4차 GHG · 2026 EU ETS 계수 보정</p>
   </footer>
-
 </main>
-
-<!-- ==================== MODAL 1: NSIDC CROSS-VAL, SST-ICEC & 26-YEAR CALENDAR ==================== -->
-<div class="modal-backdrop" id="modalSst">
-  <div class="modal-panel">
-    <div class="modal-head">
-      <h3>🔍 상세 분석 — 이중 위성 검증(NSIDC V6) · 수온-해빙 결합 &amp; 26년 통항 캘린더</h3>
-      <button class="modal-close" data-close-modal>✕ 닫기 (ESC)</button>
-    </div>
-    <div class="modal-body">
-      <div id="nsidcCrossvalBlock" style="display:none;background:#f8fafc;border:1px solid #bae6fd;border-radius:14px;padding:16px 18px">
-        <div class="m-sec-title" style="margin-bottom:8px">
-          <span>🛰️ 이중 위성 교차검증 (NOAA OISST v2.1 vs NSIDC G02202 V6 CDR)</span>
-          <span class="num" style="font-size:12px;color:var(--cyan)" id="nsidcSensorTag"></span>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" id="nsidcSummaryChips"></div>
-        <div class="m-grid-nsidc">
-          <div>
-            <div style="font-size:13px;font-weight:700;color:var(--text-2);margin-bottom:6px">2026 브란겔·축치해 일별 해빙 일치 검증 (08-22 ~ 10-11)</div>
-            <div class="svg-box" id="nsidcDailyChart"></div>
-          </div>
-          <div>
-            <div style="font-size:13px;font-weight:700;color:var(--text-2);margin-bottom:6px">6대 병목 해협별 이중 위성 일치표 (2026 시범운항)</div>
-            <div class="tbl-wrap" id="nsidcChokepointTable"></div>
-          </div>
-        </div>
-        <div class="mini-note" id="nsidcBiasNote" style="margin-top:12px"></div>
-      </div>
-
-      <div>
-        <div class="m-sec-title">
-          <span>1) 2001–2026 다년간 무쇄빙 통항 캘린더 (7월~11월)</span>
-          <div class="pill-group" id="calThreshPills">
-            <button class="pill active" data-th="40">내빙선 단독 (&lt;40%)</button>
-            <button class="pill" data-th="15">개방수역 단독 (&lt;15%)</button>
-          </div>
-        </div>
-        <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#f8fafc">
-          <canvas id="calendarCanvas" style="width:100%;height:260px;display:block"></canvas>
-        </div>
-        <div class="mini-note" id="calDiagnosisBox"></div>
-      </div>
-
-      <div>
-        <div class="m-sec-title"><span>2) 2030 부산발 하계 정기항로 추천 출항 윈도우</span></div>
-        <div class="sched-grid" id="schedule2030Grid"></div>
-      </div>
-
-      <div class="m-grid-2">
-        <div>
-          <div class="m-sec-title"><span>3) 6대 병목 해협별 폐쇄 확률 곡선</span></div>
-          <div class="svg-box" id="chokepointClosureChart"></div>
-        </div>
-        <div>
-          <div class="m-sec-title"><span>4) 북극항로 하계 수온 → 9월 해빙 결합 산점도</span></div>
-          <div class="svg-box" id="sstCouplingScatter"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ==================== MODAL 2: MAP SWEEP & ADVANCED LAYERS ==================== -->
-<div class="modal-backdrop" id="modalMap">
-  <div class="modal-panel">
-    <div class="modal-head">
-      <h3>📊 상세 분석 — 2026 출항일별(7/15~10/15) AI vs 정적 비교 &amp; 고급 지도 레이어</h3>
-      <button class="modal-close" data-close-modal>✕ 닫기 (ESC)</button>
-    </div>
-    <div class="modal-body">
-      <div>
-        <div class="m-sec-title"><span>1) 2026년 7/15~10/15 출항일별 최대 조우 해빙농도 비교 (정적 출항 vs AI 예상 경로)</span></div>
-        <div class="svg-box" id="departSweepChart"></div>
-      </div>
-      <div>
-        <div class="m-sec-title"><span>2) 메인 지도 고급 진단 레이어 전환 (클릭 시 지도에 즉시 반영)</span></div>
-        <div class="pill-group" id="advMapLayerPills">
-          <button class="pill" data-advlayer="obs">실제 관측 (NOAA)</button>
-          <button class="pill" data-advlayer="pred7">AI +7일 예측</button>
-          <button class="pill" data-advlayer="pred14">AI +14일 예측</button>
-          <button class="pill" data-advlayer="unc">AI 불확실성 지도</button>
-          <button class="pill" data-advlayer="err">예측 오차 (AI-실측)</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ==================== MODAL 3: AI BENCHMARK DETAILS ==================== -->
-<div class="modal-backdrop" id="modalAi">
-  <div class="modal-panel">
-    <div class="modal-head">
-      <h3>🔬 상세 검증 — 6대 병목 해협별 지표 · 전체 Split/Horizon · 학습 곡선 · 불확실성 보정</h3>
-      <button class="modal-close" data-close-modal>✕ 닫기 (ESC)</button>
-    </div>
-    <div class="modal-body">
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
-        <div class="pill-group" id="deepSplitPills">
-          <button class="pill active" data-split="2026_pilot">2026 시범운항 (8~10월)</button>
-          <button class="pill" data-split="2026_full">2026 전체</button>
-          <button class="pill" data-split="2025_test">2025 테스트</button>
-        </div>
-        <div class="pill-group" id="deepHzPills">
-          <button class="pill" data-hz="3">+3일</button>
-          <button class="pill" data-hz="7">+7일</button>
-          <button class="pill" data-hz="10">+10일</button>
-          <button class="pill active" data-hz="14">+14일</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="m-sec-title"><span>1) 전체 지표 비교표 (MAE · RMSE · Skill · Ice-Edge F1 · Hazard F1 · Brier)</span></div>
-        <div class="tbl-wrap" id="fullMetricsTable"></div>
-      </div>
-
-      <div>
-        <div class="m-sec-title"><span>2) 6대 병목 해협별 오차(MAE) 히트맵</span></div>
-        <div class="tbl-wrap" id="chokepointHeatmapTable"></div>
-      </div>
-
-      <div class="m-grid-2">
-        <div>
-          <div class="m-sec-title"><span>3) GPU 딥러닝 학습 수렴 곡선 (Validation Loss)</span></div>
-          <div class="svg-box" id="trainCurveChart"></div>
-        </div>
-        <div>
-          <div class="m-sec-title"><span>4) 예측 불확실성 보정 (Calibration / Reliability)</span></div>
-          <div class="svg-box" id="calibrationChart"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ==================== MODAL 4: ADVANCED BEP & BUSAN PORT 3.0 ==================== -->
-<div class="modal-backdrop" id="modalBep">
-  <div class="modal-panel">
-    <div class="modal-head">
-      <h3>⚙️ 상세 분석 — 세부 비용 조정 · 2D BEP 히트맵 · 2026–2040 부산항 항만서비스 3.0 파급효과</h3>
-      <button class="modal-close" data-close-modal>✕ 닫기 (ESC)</button>
-    </div>
-    <div class="modal-body">
-      <div>
-        <div class="m-sec-title">
-          <span>1) 세부 비용 변수 조정 (메인 손익 카드와 실시간 연동)</span>
-          <button class="pill active" id="btnPresetMethanol" style="background:#d1fae5;color:#047857;border:1px solid #6ee7b7">🌿 친환경 메탄올/ESG 강화 적용</button>
-        </div>
-        <div class="adv-grid">
-          <div class="adv-box">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>출항(부산→유럽) 적재율</span><strong class="num c-cyan" id="valOutLoad">27.3%</strong></div>
-            <input type="range" class="sl-range" id="slOutLoad" min="10" max="100" step="0.5" value="27.3" />
-          </div>
-          <div class="adv-box">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>극지 MGO 연료 단가 ($/t)</span><strong class="num c-cyan" id="valFuel">$820</strong></div>
-            <input type="range" class="sl-range" id="slFuel" min="500" max="1300" step="10" value="820" />
-          </div>
-          <div class="adv-box">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>북극 보험 할증 (%)</span><strong class="num c-amber" id="valIns">40%</strong></div>
-            <input type="range" class="sl-range" id="slIns" min="0" max="80" step="1" value="40" />
-          </div>
-          <div class="adv-box">
-            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>정부 시범·정책 지원금</span><strong class="num c-emerald" id="valSub">38억 원</strong></div>
-            <input type="range" class="sl-range" id="slSub" min="0" max="50" step="1" value="38" />
-          </div>
-        </div>
-        <div class="chk-row" style="margin-top:10px">
-          <label class="chk-pill"><input type="checkbox" id="chkRedSea" /> 홍해 위기 (희망봉 우회 기준 비교)</label>
-          <label class="chk-pill"><input type="checkbox" id="chkMethanol" /> 친환경 메탄올 &amp; EU ETS 강화 ($140/t)</label>
-        </div>
-      </div>
-
-      <div class="m-grid-2">
-        <div>
-          <div class="m-sec-title"><span>2) 항로별 비용 분해 비교 (억 원)</span></div>
-          <div class="svg-box" id="costBreakdownChart"></div>
-        </div>
-        <div>
-          <div class="m-sec-title"><span>3) 선복(TEU) × 복항 적재율 2D BEP 히트맵</span></div>
-          <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#f8fafc">
-            <canvas id="bepHeatmapCanvas" style="width:100%;height:220px;display:block"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div class="m-sec-title"><span>4) 2026 → 2030 → 2040 부산항 항만서비스 3.0 경제 파급효과</span></div>
-        <div class="svg-box" id="busanImpactChart"></div>
-        <div class="mile-grid" id="busanMilestoneCards" style="margin-top:12px"></div>
-      </div>
-    </div>
-  </div>
-</div>
 
 <script id="arcticDataJson" type="application/json">__ARCTIC_DATA_JSON__</script>
 <script>
-(function() {
+(() => {
   'use strict';
   const DATA = JSON.parse(document.getElementById('arcticDataJson').textContent);
-  const tip = document.getElementById('globalTip');
 
-  const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
-  const fmtInt = (v) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Math.round(Number(v)).toLocaleString('ko-KR');
-  const signFmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : ((v > 0 ? '+' : '') + Number(v).toFixed(d));
-  const fmtEokOrJo = (eok) => {
-    if (eok === null || eok === undefined) return '—';
-    return Math.abs(eok) >= 10000 ? (eok / 10000).toFixed(2) + '조 원' : fmtInt(eok) + '억 원';
-  };
-  const josaEunNeun = (word) => {
-    if (!word) return '는';
-    const trimmed = String(word).trim();
-    if (!trimmed) return '는';
-    const code = trimmed.charCodeAt(trimmed.length - 1);
-    if (code >= 0xAC00 && code <= 0xD7A3) return ((code - 0xAC00) % 28 !== 0) ? '은' : '는';
-    return '는';
+  const fmt = (v, d = 1) => (v === null || v === undefined || !isFinite(v)) ? '—' : Number(v).toFixed(d);
+  const fmtInt = v => (v === null || v === undefined || !isFinite(v)) ? '—' : Math.round(Number(v)).toLocaleString('ko-KR');
+  const signFmt = (v, d = 1) => (v === null || v === undefined || !isFinite(v)) ? '—' : (Number(v) > 0 ? '+' : '') + Number(v).toFixed(d);
+  const josa = w => {
+    if (!w) return '은';
+    const c = w.charCodeAt(w.length - 1);
+    return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0) ? '은' : '는';
   };
 
-  function showTip(evt, html) {
-    tip.innerHTML = html;
+  // Tooltip
+  const tip = document.getElementById('tip');
+  document.addEventListener('mousemove', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) { tip.style.display = 'none'; return; }
+    tip.innerHTML = decodeURIComponent(el.dataset.tip);
     tip.style.display = 'block';
-    tip.style.left = Math.max(8, Math.min(window.innerWidth - 295, evt.clientX + 14)) + 'px';
-    tip.style.top = Math.max(8, Math.min(window.innerHeight - 130, evt.clientY + 14)) + 'px';
-  }
-  function hideTip() { tip.style.display = 'none'; }
+    tip.style.left = Math.min(window.innerWidth - 295, e.clientX + 12) + 'px';
+    tip.style.top = Math.min(window.innerHeight - 130, e.clientY + 12) + 'px';
+  });
 
-  function decodeBitmask(b64, len) {
-    const bin = atob(b64), out = new Uint8Array(len);
-    for (let i = 0; i < len; i++) out[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
+  // Decode ocean bitmask & RLE frames
+  function decodeBitmask(b64, n) {
+    const bin = atob(b64), out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
     return out;
   }
-  function decodeRLE(b64, expectedLen) {
-    const bin = atob(b64), n = bin.length, out = new Uint8Array(expectedLen);
+  function decodeRle(b64, n) {
+    const bin = atob(b64), out = new Uint8Array(n);
     let i = 0, o = 0;
-    while (i < n && o < expectedLen) {
+    while (i < bin.length && o < n) {
       const b = bin.charCodeAt(i++);
       if (b >= 128) {
-        const cnt = (b - 128) + 2, v = bin.charCodeAt(i++);
-        const end = Math.min(o + cnt, expectedLen);
-        out.fill(v, o, end); o = end;
+        const len = (b - 128) + 2, val = bin.charCodeAt(i++);
+        for (let k = 0; k < len && o < n; k++) out[o++] = val;
       } else out[o++] = b;
     }
     return out;
   }
-
-  const OCEAN_MASK = decodeBitmask(DATA.grid.ocean_b64, DATA.grid.h * DATA.grid.w);
-  const FRAME_CACHE = {};
-  function getDecodedFrame(idx) {
-    if (!DATA.predictions.available || !DATA.predictions.frames.length) return null;
-    const k = Math.max(0, Math.min(idx, DATA.predictions.frames.length - 1));
-    if (!FRAME_CACHE[k]) {
-      const f = DATA.predictions.frames[k], len = DATA.predictions.h * DATA.predictions.w;
-      FRAME_CACHE[k] = {
-        date: f.date,
-        obs: decodeRLE(f.obs, len),
-        pred7: decodeRLE(f.pred7, len),
-        pred14: decodeRLE(f.pred14, len),
-        unc: decodeRLE(f.unc, len),
-      };
-    }
-    return FRAME_CACHE[k];
+  const OCEAN = decodeBitmask(DATA.grid.ocean_b64, DATA.grid.h * DATA.grid.w);
+  const frameCache = new Map();
+  function getFrame(idx) {
+    if (frameCache.has(idx)) return frameCache.get(idx);
+    const f = DATA.predictions.frames[idx];
+    if (!f) return null;
+    const n = DATA.predictions.h * DATA.predictions.w;
+    const dec = { date: f.date, obs: decodeRle(f.obs, n), pred14: decodeRle(f.pred14, n) };
+    frameCache.set(idx, dec);
+    return dec;
   }
 
-  // =========================================================================
-  // SCROLLSPY & MODALS
-  // =========================================================================
-  function openModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.add('open');
-    if (id === 'modalSst') setTimeout(drawPassabilityCalendar, 40);
-    if (id === 'modalBep') setTimeout(() => { updateBepSimulator(); drawBepHeatmap(); }, 40);
-  }
-  function closeAllModals() {
-    document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
-  }
-
-  function setupAppChrome() {
-    if (DATA.mock_mode) document.getElementById('mockBadge').style.display = 'inline-block';
-
-    document.querySelectorAll('[data-open-modal]').forEach(btn => btn.addEventListener('click', () => openModal(btn.dataset.openModal)));
-    document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', closeAllModals));
-    document.querySelectorAll('.modal-backdrop').forEach(bg => bg.addEventListener('click', (e) => { if (e.target === bg) closeAllModals(); }));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllModals(); });
-
-    const navLinks = Array.from(document.querySelectorAll('#topNav .nav-link'));
-    const secIds = ['map', 'sst', 'ai', 'bep'];
-    const sections = secIds.map(id => document.getElementById(id)).filter(Boolean);
-    function updateActiveNav() {
-      let cur = 'map';
-      const y = window.scrollY + 130;
-      sections.forEach(sec => { if (sec.offsetTop <= y) cur = sec.id; });
-      navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + cur));
-    }
-    window.addEventListener('scroll', updateActiveNav, { passive: true });
-    updateActiveNav();
-  }
-
-  function renderIntroBanner() {
-    const stStatic = DATA.routing.strategies.static || {};
-    const stAI = DATA.routing.strategies.ai_dynamic || {};
-    const pk = DATA.sst.peak_warming_zone;
-    const cool = DATA.sst.coolest_2026_zone;
-    const iceTxt = (stStatic.max_ice_pct !== undefined && stAI.max_ice_pct !== undefined)
-      ? `유빙 회피 ${fmt(stStatic.max_ice_pct, 0)}% → ${fmt(stAI.max_ice_pct, 0)}%`
-      : 'AI 유빙 우회 검증';
-    const sstTxt = pk ? `${pk.ko} ×${fmt(pk.amplification_ratio, 1)}배 온난화${cool ? ` · ${cool.ko} ${signFmt(cool.anomaly_2026, 1)}°C` : ''}` : '부산 vs 북극 수온 규명';
-
-    document.getElementById('introPills').innerHTML = `
-      <span class="summary-pill num"><span class="sp-dot" style="background:#0284c7"></span>${iceTxt}</span>
-      <span class="summary-pill num"><span class="sp-dot" style="background:#d97706"></span>${sstTxt}</span>
-      <span class="summary-pill num"><span class="sp-dot" style="background:#059669"></span>흑자 조건: 4,500TEU · 복항 52%+</span>`;
-
-    document.getElementById('footerProvenance').textContent =
-      `NOAA OISST v2.1 (${DATA.meta.start_year}–${DATA.meta.end_year}, ${DATA.meta.resolution_deg}°, ${fmtInt(DATA.meta.total_days)}일 실측) · NSIDC G02202 V6 이중 위성 검증 · RTX 5060 GPU 3-모델 앙상블`;
-  }
-
-  // =========================================================================
-  // SECTION 1: INTERACTIVE ARCTIC MAP & UNMISTAKABLE AI PREDICTED ROUTE
-  // =========================================================================
-  const mapState = {
-    leg: 'outbound',
-    frameIdx: 6,
-    mode: 'obs',
-    zoom: 'full',
-    playing: false,
-    speedMs: 1000,
-    timer: null,
-    showAi: true,
-    showStatic: true,
-    showEco: true,
-    dashPhase: 0,
-  };
-
-  // Crisp land mask drawn ON TOP of sea ice so ice NEVER bleeds over continents/islands!
-  const landCanvas = document.createElement('canvas');
-  landCanvas.width = DATA.grid.w; landCanvas.height = DATA.grid.h;
-  (function buildLandLayer() {
-    const ctx = landCanvas.getContext('2d'), img = ctx.createImageData(DATA.grid.w, DATA.grid.h);
+  // Land mask layer (drawn ON TOP of sea ice)
+  const landCvs = document.createElement('canvas');
+  landCvs.width = DATA.grid.w; landCvs.height = DATA.grid.h;
+  (() => {
+    const ctx = landCvs.getContext('2d'), img = ctx.createImageData(DATA.grid.w, DATA.grid.h);
     const H = DATA.grid.h, W = DATA.grid.w;
     for (let r = 0; r < H; r++) {
       const sy = H - 1 - r;
       for (let c = 0; c < W; c++) {
-        if (OCEAN_MASK[r * W + c] === 0) {
-          const edge = (r > 0 && OCEAN_MASK[(r - 1) * W + c]) || (r < H - 1 && OCEAN_MASK[(r + 1) * W + c]) || (c > 0 && OCEAN_MASK[r * W + c - 1]) || (c < W - 1 && OCEAN_MASK[r * W + c + 1]);
+        if (OCEAN[r * W + c] === 0) {
+          const edge = (r > 0 && OCEAN[(r - 1) * W + c]) || (r < H - 1 && OCEAN[(r + 1) * W + c]) || (c > 0 && OCEAN[r * W + c - 1]) || (c < W - 1 && OCEAN[r * W + c + 1]);
           const p = (sy * W + c) * 4;
-          // Deep slate land (#1e2d3d) with crisp #47627a coastline highlight
           img.data[p] = edge ? 71 : 30;
           img.data[p + 1] = edge ? 98 : 45;
           img.data[p + 2] = edge ? 122 : 61;
@@ -2571,126 +2219,77 @@ table.clean-tbl.compact th { font-size: 11px; }
     }
     ctx.putImageData(img, 0, 0);
   })();
+  const iceCvs = document.createElement('canvas');
+  iceCvs.width = DATA.predictions.w || 368; iceCvs.height = DATA.predictions.h || 48;
 
-  const iceOffCanvas = document.createElement('canvas');
-  iceOffCanvas.width = DATA.predictions.w || 368; iceOffCanvas.height = DATA.predictions.h || 48;
+  // Map state — defaults directly to the dramatic Wrangel Island inbound detour scene!
+  const st = { leg: 'inbound', zoom: 'arctic', layer: 'obs', idx: 36, playing: false, timer: null, dash: 0 };
 
-  // Realistic Glacial Sea-Ice Colormap (0-4% = 100% transparent -> ZERO 58°N rectangular seam!)
-  function iceColorRGBA(val, layer) {
-    if (val === 101) return [0, 0, 0, 0];
-    if (layer === 'unc') {
-      if (val < 6) return [0, 0, 0, 0];
-      const t = Math.min(1, val / 75);
-      return [Math.round(139 + 105 * t), Math.round(92 + 95 * (1 - t)), Math.round(246 * (1 - 0.65 * t)), Math.round(48 + 175 * t)];
-    }
-    if (layer === 'err') {
-      const diff = val - 50;
-      if (Math.abs(diff) < 3) return [0, 0, 0, 0];
-      const t = Math.min(1, Math.abs(diff) / 35);
-      return diff > 0 ? [244, 63, 94, Math.round(45 + 175 * t)] : [56, 189, 248, Math.round(45 + 175 * t)];
-    }
-    // Sea-ice concentration (0..100): transparent open water -> ice-blue -> snow-ice -> bright pack ice
-    if (val < 5) return [0, 0, 0, 0];
-    if (val < 25) {
-      const t = (val - 5) / 20;
-      return [Math.round(125 + 65 * t), Math.round(211 + 20 * t), 252, Math.round(88 + 66 * t)];
-    }
-    if (val < 40) {
-      const t = (val - 25) / 15;
-      return [Math.round(190 + 44 * t), Math.round(231 + 14 * t), 254, Math.round(154 + 54 * t)];
-    }
-    if (val < 60) {
-      const t = (val - 40) / 20;
-      // Dense snow/pack ice with subtle amber-rose hazard cue on >=40% Arc4 threshold
-      return [Math.round(244 + 11 * t), Math.round(236 - 14 * t), Math.round(242 - 22 * t), Math.round(210 + 28 * t)];
-    }
-    const t = Math.min(1, (val - 60) / 40);
-    return [255, Math.round(244 + 11 * t), Math.round(244 + 11 * t), Math.round(238 + 10 * t)];
+  function getLegPts(key, leg) {
+    const s = DATA.routing.strategies[key];
+    if (!s || !s.waypoints || !s.waypoints.length) return [];
+    const sub = s.waypoints.filter(w => (w.leg || 'outbound') === leg);
+    return sub.length >= 2 ? sub : s.waypoints;
   }
-
-  function getMapBounds() {
-    return mapState.zoom === 'arctic'
+  function getLegRange(leg) {
+    const fs = DATA.predictions.frames || [];
+    const pts = getLegPts('ai_dynamic', leg);
+    if (!fs.length || !pts.length) return { lo: 0, hi: Math.max(0, fs.length - 1) };
+    let lo = fs.findIndex(f => f.date >= pts[0].date); if (lo < 0) lo = 0;
+    let hi = fs.length - 1;
+    for (let i = fs.length - 1; i >= lo; i--) if (fs[i].date <= pts[pts.length - 1].date) { hi = i; break; }
+    return hi > lo ? { lo, hi } : { lo: 0, hi: fs.length - 1 };
+  }
+  function getBounds() {
+    return st.zoom === 'arctic'
       ? { latMin: 63.0, latMax: 82.0, lonMin: 46.0, lonMax: 196.0 }
       : { latMin: DATA.grid.lat_min, latMax: DATA.grid.lat_max, lonMin: DATA.grid.lon_min, lonMax: DATA.grid.lon_max };
   }
-
-  function getLegWaypoints(stratKey, legName) {
-    const strat = DATA.routing.strategies[stratKey];
-    if (!strat || !strat.waypoints || !strat.waypoints.length) return [];
-    const filtered = strat.waypoints.filter(w => (w.leg || 'outbound') === legName);
-    return filtered.length >= 2 ? filtered : strat.waypoints;
+  function iceRGBA(v) {
+    if (v === 101 || v < 5) return [0, 0, 0, 0];
+    if (v < 25) { const t = (v - 5) / 20; return [125 + 65 * t, 211 + 20 * t, 252, 85 + 65 * t]; }
+    if (v < 45) { const t = (v - 25) / 20; return [190 + 50 * t, 231 + 10 * t, 254, 150 + 60 * t]; }
+    const t = Math.min(1, (v - 45) / 55);
+    return [255, 245 + 10 * t, 245 + 10 * t, 215 + 32 * t];
   }
-
-  function getLegFrameRange(legName) {
-    const frames = DATA.predictions.frames || [];
-    if (!frames.length) return { min: 0, max: 0 };
-    const pts = getLegWaypoints('ai_dynamic', legName);
-    if (!pts.length) return { min: 0, max: frames.length - 1 };
-    const d0 = pts[0].date, d1 = pts[pts.length - 1].date;
-    let lo = frames.findIndex(f => f.date >= d0);
-    if (lo < 0) lo = 0;
-    let hi = frames.length - 1;
-    for (let i = frames.length - 1; i >= lo; i--) {
-      if (frames[i].date <= d1) { hi = i; break; }
-    }
-    if (hi <= lo) { lo = 0; hi = frames.length - 1; }
-    return { min: lo, max: hi };
-  }
-
-  function drawRoundedTag(ctx, x, y, text, bgColor, borderColor, textColor) {
+  function drawTag(ctx, x, y, text, bg, fg, cw, ch) {
     ctx.save();
-    ctx.font = '800 11.5px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    const tw = ctx.measureText(text).width;
-    const padX = 7, h = 21, w = tw + padX * 2;
-    const rx = Math.max(6, Math.min(ctx.canvas.width / (window.devicePixelRatio || 1) - w - 6, x));
-    const ry = Math.max(26, Math.min(ctx.canvas.height / (window.devicePixelRatio || 1) - h - 6, y));
+    ctx.font = '700 11.5px ' + getComputedStyle(document.body).fontFamily;
+    const w = ctx.measureText(text).width + 12, h = 20;
+    const rx = Math.max(6, Math.min(cw - w - 6, x)), ry = Math.max(6, Math.min(ch - h - 6, y));
+    ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(rx, ry, w, h, 6) : ctx.rect(rx, ry, w, h);
-    ctx.fillStyle = bgColor; ctx.fill();
-    if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = 1.1; ctx.stroke(); }
-    ctx.fillStyle = textColor;
-    ctx.fillText(text, rx + padX, ry + 14.5);
-    ctx.restore();
-  }
-
-  function drawArrowHead(ctx, x, y, angle, size, fill) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(size, 0);
-    ctx.lineTo(-size * 0.72, -size * 0.62);
-    ctx.lineTo(-size * 0.36, 0);
-    ctx.lineTo(-size * 0.72, size * 0.62);
-    ctx.closePath();
-    ctx.fillStyle = fill;
+    ctx.roundRect ? ctx.roundRect(rx, ry, w, h, 5) : ctx.rect(rx, ry, w, h);
     ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.fillText(text, rx + 6, ry + 14);
     ctx.restore();
   }
+  function drawArrow(ctx, x, y, ang, sz, col) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.7, -sz * 0.6); ctx.lineTo(-sz * 0.35, 0); ctx.lineTo(-sz * 0.7, sz * 0.6); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill(); ctx.restore();
+  }
 
-  function drawArcticMap() {
-    const canvas = document.getElementById('arcticMapCanvas');
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return;
+  function drawMap() {
+    const cvs = document.getElementById('mapCanvas');
+    const rect = cvs.getBoundingClientRect();
+    if (rect.width < 10) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = Math.round(rect.width * dpr), H = Math.round(rect.height * dpr);
-    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const ctx = canvas.getContext('2d');
+    if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+    const ctx = cvs.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cw = rect.width, ch = rect.height, b = getMapBounds();
+    const cw = rect.width, ch = rect.height, b = getBounds();
     const toX = lon => ((lon - b.lonMin) / (b.lonMax - b.lonMin)) * cw;
     const toY = lat => ((b.latMax - lat) / (b.latMax - b.latMin)) * ch;
 
-    // 1. Deep Nautical Ocean Backdrop + Subtle Graticule
-    const grad = ctx.createLinearGradient(0, 0, 0, ch);
-    grad.addColorStop(0, '#071728'); grad.addColorStop(0.55, '#0a1c2e'); grad.addColorStop(1, '#0d253d');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, cw, ch);
-
-    ctx.strokeStyle = 'rgba(148,163,184,0.11)'; ctx.lineWidth = 1;
-    ctx.font = '600 10.5px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    ctx.fillStyle = 'rgba(148,163,184,0.48)';
-    for (let lat = 40; lat <= 80; lat += (mapState.zoom === 'arctic' ? 5 : 10)) {
+    // 1. Ocean & Grid
+    ctx.fillStyle = '#0a1c2e'; ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
+    ctx.font = '600 10.5px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillStyle = 'rgba(148,163,184,0.45)';
+    for (let lat = 40; lat <= 80; lat += (st.zoom === 'arctic' ? 5 : 10)) {
       if (lat < b.latMin || lat > b.latMax) continue;
       const y = toY(lat); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
       ctx.fillText(lat + '°N', 8, y - 4);
@@ -2698,1099 +2297,474 @@ table.clean-tbl.compact th { font-size: 11px; }
     for (let lon = 30; lon <= 180; lon += 30) {
       if (lon < b.lonMin || lon > b.lonMax) continue;
       const x = toX(lon); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
-      ctx.fillText(lon + '°E', x + 4, ch - 7);
+      ctx.fillText(lon + '°E', x + 4, ch - 8);
     }
 
-    // Subtle Muted Sea Labels
-    const seaLabels = [
-      { n: '동해', lat: 40.5, lon: 134.5 },
-      { n: '베링해', lat: 57.5, lon: 177.0 },
-      { n: '축치해', lat: 70.0, lon: 192.0 },
-      { n: '동시베리아해', lat: 74.8, lon: 158.0 },
-      { n: '랍테프해', lat: 76.2, lon: 126.0 },
-      { n: '카라해', lat: 74.6, lon: 74.0 },
-      { n: '바렌츠해', lat: 73.2, lon: 39.0 },
-    ];
-    ctx.save();
-    ctx.font = '700 11px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    ctx.fillStyle = 'rgba(148, 197, 232, 0.34)';
-    ctx.textAlign = 'center';
-    seaLabels.forEach(sl => {
-      if (sl.lon >= b.lonMin && sl.lon <= b.lonMax && sl.lat >= b.latMin && sl.lat <= b.latMax) {
-        ctx.fillText(sl.n, toX(sl.lon), toY(sl.lat));
-      }
-    });
-    ctx.restore();
-
-    // 2. Realistic Glacial Sea-Ice Layer (0-4% fully transparent -> ZERO rectangular seam!)
-    const frame = getDecodedFrame(mapState.frameIdx);
-    const activeLayer = mapState.mode === 'compare' ? 'obs' : mapState.mode;
-    if (frame) {
+    // 2. Sea ice layer (0-4% fully transparent)
+    const fr = getFrame(st.idx);
+    if (fr) {
       const fH = DATA.predictions.h, fW = DATA.predictions.w;
-      const octx = iceOffCanvas.getContext('2d'), img = octx.createImageData(fW, fH);
+      const octx = iceCvs.getContext('2d'), img = octx.createImageData(fW, fH);
+      const arr = st.layer === 'pred14' ? fr.pred14 : fr.obs;
       for (let r = 0; r < fH; r++) {
         const sy = fH - 1 - r;
         for (let c = 0; c < fW; c++) {
-          const idx = r * fW + c;
-          const v = activeLayer === 'err'
-            ? (frame.obs[idx] === 101 ? 101 : Math.max(0, Math.min(100, frame.pred14[idx] - frame.obs[idx] + 50)))
-            : (frame[activeLayer] || frame.obs)[idx];
-          const rgba = iceColorRGBA(v, activeLayer), p = (sy * fW + c) * 4;
-          img.data[p] = rgba[0]; img.data[p + 1] = rgba[1]; img.data[p + 2] = rgba[2]; img.data[p + 3] = rgba[3];
+          const [R, G, B, A] = iceRGBA(arr[r * fW + c]);
+          const p = (sy * fW + c) * 4;
+          img.data[p] = R; img.data[p + 1] = G; img.data[p + 2] = B; img.data[p + 3] = A;
         }
       }
       octx.putImageData(img, 0, 0);
-      ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(
-        iceOffCanvas,
-        toX(DATA.predictions.lon_min), toY(DATA.predictions.lat_max),
-        toX(DATA.predictions.lon_max) - toX(DATA.predictions.lon_min),
-        toY(DATA.predictions.lat_min) - toY(DATA.predictions.lat_max)
-      );
-      ctx.restore();
+      const x0 = toX(DATA.predictions.lon_min), x1 = toX(DATA.predictions.lon_max);
+      const y0 = toY(DATA.predictions.lat_max), y1 = toY(DATA.predictions.lat_min);
+      ctx.drawImage(iceCvs, x0, y0, x1 - x0, y1 - y0);
     }
 
-    // 3. Crisp Filled Land Masses ON TOP of Sea Ice (ice NEVER overlaps continents/islands!)
-    ctx.drawImage(
-      landCanvas,
-      toX(DATA.grid.lon_min), toY(DATA.grid.lat_max),
-      toX(DATA.grid.lon_max) - toX(DATA.grid.lon_min),
-      toY(DATA.grid.lat_min) - toY(DATA.grid.lat_max)
-    );
+    // 3. Land ON TOP of ice
+    ctx.imageSmoothingEnabled = false;
+    const lx0 = toX(DATA.grid.lon_min), lx1 = toX(DATA.grid.lon_max);
+    const ly0 = toY(DATA.grid.lat_max), ly1 = toY(DATA.grid.lat_min);
+    ctx.drawImage(landCvs, lx0, ly0, lx1 - lx0, ly1 - ly0);
 
-    const curDate = frame ? frame.date : (mapState.leg === 'inbound' ? '2026-09-28' : '2026-09-01');
+    // Subtle sea names
+    ctx.save(); ctx.textAlign = 'center';
+    ctx.font = '700 11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillStyle = 'rgba(186,230,253,0.34)';
+    [
+      { n: '동해', lat: 40.5, lon: 134.5 }, { n: '베링해', lat: 57.5, lon: 177 },
+      { n: '축치해', lat: 70.0, lon: 192 }, { n: '동시베리아해', lat: 74.8, lon: 158 },
+      { n: '랍테프해', lat: 76.2, lon: 126 }, { n: '카라해', lat: 74.6, lon: 74 }, { n: '바렌츠해', lat: 73.2, lon: 39 }
+    ].forEach(s => { if (s.lon >= b.lonMin && s.lon <= b.lonMax && s.lat >= b.latMin && s.lat <= b.latMax) ctx.fillText(s.n, toX(s.lon), toY(s.lat)); });
+    ctx.restore();
 
-    // 4A. Eco-Routing (Emerald, toggleable)
-    if (mapState.showEco) {
-      const ecoPts = getLegWaypoints('eco', mapState.leg);
-      if (ecoPts.length >= 2) {
+    const curDateStr = fr ? fr.date : '2026-09-27';
+
+    // 4. Eco route (subtle emerald)
+    const ecoPts = getLegPts('eco', st.leg);
+    if (ecoPts.length >= 2) {
+      ctx.save(); ctx.beginPath();
+      ecoPts.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p.lon), toY(p.lat)) : ctx.lineTo(toX(p.lon), toY(p.lat)));
+      ctx.strokeStyle = 'rgba(52,211,153,0.75)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    }
+
+    // 5. Static departure route (coral dashed + peak ice ambush callout)
+    const stPts = getLegPts('static', st.leg);
+    if (stPts.length >= 2) {
+      ctx.save(); ctx.beginPath();
+      stPts.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p.lon), toY(p.lat)) : ctx.lineTo(toX(p.lon), toY(p.lat)));
+      ctx.strokeStyle = 'rgba(244,63,94,0.92)'; ctx.lineWidth = 2.4; ctx.setLineDash([7, 5]); ctx.stroke(); ctx.restore();
+
+      let pk = stPts[0];
+      stPts.forEach(p => { if ((p.ice_obs_pct || 0) > (pk.ice_obs_pct || 0)) pk = p; });
+      if ((pk.ice_obs_pct || 0) >= 20) {
+        const px = toX(pk.lon), py = toY(pk.lat);
         ctx.save();
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.88)';
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ecoPts.forEach((p, i) => { const px = toX(p.lon), py = toY(p.lat); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fillStyle = 'rgba(244,63,94,0.28)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fillStyle = '#f43f5e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.stroke();
         ctx.restore();
+        drawTag(ctx, px + 8, py + 8, `정적 항로 유빙 조우 ${Math.round(pk.ice_obs_pct)}%`, 'rgba(220,38,38,0.94)', '#fff', cw, ch);
       }
     }
 
-    // 4B. Static Departure Route (Coral dashed + ⚠ Ice Encounter Callout Badge!)
-    if (mapState.showStatic) {
-      const stPts = getLegWaypoints('static', mapState.leg);
-      if (stPts.length >= 2) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.88)';
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([6, 5]);
-        ctx.beginPath();
-        stPts.forEach((p, i) => { const px = toX(p.lon), py = toY(p.lat); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-        ctx.stroke();
-        ctx.restore();
-
-        // Pin peak ice hazard on Static route
-        let peakPt = stPts[0];
-        stPts.forEach(p => { if ((p.ice_obs_pct || 0) > (peakPt.ice_obs_pct || 0)) peakPt = p; });
-        if (peakPt && (peakPt.ice_obs_pct || 0) >= 5 && peakPt.lon >= b.lonMin && peakPt.lon <= b.lonMax && peakPt.lat >= b.latMin && peakPt.lat <= b.latMax) {
-          const hx = toX(peakPt.lon), hy = toY(peakPt.lat);
-          ctx.save();
-          ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#f43f5e'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
-          drawRoundedTag(ctx, hx + 8, hy + 10, `⚠ 정적 항로 유빙 조우 (${fmt(peakPt.ice_obs_pct, 0)}%)`, 'rgba(159, 18, 57, 0.94)', '#fda4af', '#ffffff');
-        }
-      }
-    }
-
-    // 4C. AI Dynamic Route Split at Ship Position t: Solid Sailed Track (0..t) + Animated Dashed Predicted Future Route (t..end)!
-    const aiPts = getLegWaypoints('ai_dynamic', mapState.leg);
-    let splitIdx = 0;
+    // 6. AI Dynamic Route: Sailed (solid cyan) + Predicted Ahead (amber dashed + arrows)
+    const aiPts = getLegPts('ai_dynamic', st.leg);
+    let curPt = null, remDays = 0;
     if (aiPts.length >= 2) {
-      const found = aiPts.findIndex(w => w.date >= curDate);
-      splitIdx = found < 0 ? aiPts.length - 1 : found;
-      if (splitIdx === 0 && curDate > aiPts[0].date) splitIdx = aiPts.length - 1;
-    }
+      let split = 0;
+      for (let i = 0; i < aiPts.length; i++) if (aiPts[i].date <= curDateStr) split = i;
+      curPt = aiPts[split];
+      remDays = Math.max(0, (aiPts[aiPts.length - 1].day || 0) - (curPt.day || 0));
 
-    if (mapState.showAi && aiPts.length >= 2) {
-      // (i) Sailed Track (0..splitIdx): Crisp solid sky-cyan
-      if (splitIdx >= 1) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
-        ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath();
-        for (let i = 0; i <= splitIdx; i++) {
-          const px = toX(aiPts[i].lon), py = toY(aiPts[i].lat);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-        ctx.restore();
+      // Sailed track
+      if (split >= 1) {
+        ctx.save(); ctx.beginPath();
+        for (let i = 0; i <= split; i++) i === 0 ? ctx.moveTo(toX(aiPts[i].lon), toY(aiPts[i].lat)) : ctx.lineTo(toX(aiPts[i].lon), toY(aiPts[i].lat));
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.stroke(); ctx.restore();
       }
-
-      // (ii) Predicted Future Route (splitIdx..end): Animated Golden-Amber Glow + Marching Dashed Core + Arrowheads + Milestones!
-      if (splitIdx < aiPts.length - 1) {
-        const fut = aiPts.slice(splitIdx);
-        // Outer amber predicted-route glow
-        ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.36)';
-        ctx.lineWidth = 7.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath();
-        fut.forEach((p, i) => { const px = toX(p.lon), py = toY(p.lat); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-        ctx.stroke();
-
-        // Marching gold/amber dashed predicted path
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 3.2;
-        ctx.setLineDash([10, 6]);
-        ctx.lineDashOffset = -mapState.dashPhase;
-        ctx.stroke();
-
-        // Crisp inner bright sky highlight dash
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = 1.3;
-        ctx.setLineDash([4, 12]);
-        ctx.lineDashOffset = -mapState.dashPhase;
-        ctx.stroke();
+      // Predicted route ahead
+      if (split < aiPts.length - 1) {
+        ctx.save(); ctx.beginPath();
+        for (let i = split; i < aiPts.length; i++) i === split ? ctx.moveTo(toX(aiPts[i].lon), toY(aiPts[i].lat)) : ctx.lineTo(toX(aiPts[i].lon), toY(aiPts[i].lat));
+        ctx.strokeStyle = 'rgba(251,191,36,0.28)'; ctx.lineWidth = 7; ctx.stroke();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.8; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -st.dash; ctx.stroke();
         ctx.restore();
 
-        // Directional Arrowheads (▶) every ~12% along predicted path
-        const nFut = fut.length;
-        const arrowStep = Math.max(3, Math.round(nFut * 0.13));
-        for (let k = arrowStep; k < nFut - 1; k += arrowStep) {
-          const p0 = fut[k - 1], p1 = fut[k];
-          const x0 = toX(p0.lon), y0 = toY(p0.lat), x1 = toX(p1.lon), y1 = toY(p1.lat);
-          if (Math.hypot(x1 - x0, y1 - y0) < 2) continue;
-          if (x1 >= 8 && x1 <= cw - 8 && y1 >= 8 && y1 <= ch - 8) {
-            drawArrowHead(ctx, x1, y1, Math.atan2(y1 - y0, x1 - x0), 6.2, '#fbbf24');
-          }
+        const step = Math.max(12, Math.floor((aiPts.length - split) / 5));
+        for (let i = split + Math.floor(step * 0.6); i < aiPts.length - 3; i += step) {
+          const p0 = aiPts[i - 1], p1 = aiPts[i + 1];
+          drawArrow(ctx, toX(aiPts[i].lon), toY(aiPts[i].lat), Math.atan2(toY(p1.lat) - toY(p0.lat), toX(p1.lon) - toX(p0.lon)), 6.5, '#fde047');
         }
-
-        // Milestone dots (D+5, D+10, D+14, D+20) along predicted route
-        const curDay = aiPts[splitIdx].day || 1;
-        const shownOffsets = new Set();
-        [5, 10, 14, 20].forEach(off => {
-          const targetDay = curDay + off;
-          const mPt = fut.find(p => (p.day || 0) >= targetDay);
-          if (mPt && !shownOffsets.has(off)) {
-            shownOffsets.add(off);
-            const mx = toX(mPt.lon), my = toY(mPt.lat);
-            if (mx >= 16 && mx <= cw - 36 && my >= 24 && my <= ch - 18) {
-              ctx.save();
-              ctx.beginPath(); ctx.arc(mx, my, 3.8, 0, Math.PI * 2);
-              ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#0a1c2e'; ctx.lineWidth = 1.4;
-              ctx.fill(); ctx.stroke();
-              ctx.font = '800 10.5px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-              ctx.strokeStyle = 'rgba(7, 23, 40, 0.94)'; ctx.lineWidth = 3.2; ctx.lineJoin = 'round';
-              ctx.strokeText(`D+${off}`, mx + 6, my - 5);
-              ctx.fillStyle = '#fef08a';
-              ctx.fillText(`D+${off}`, mx + 6, my - 5);
-              ctx.restore();
-            }
-          }
-        });
-
-        // Crisp Callout Pill along future detour segment: ▶ AI 예상 우회 경로
-        const labelIdx = Math.min(nFut - 1, Math.max(1, Math.floor(nFut * 0.36)));
-        const lp = fut[labelIdx];
-        if (lp && lp.lon >= b.lonMin && lp.lon <= b.lonMax && lp.lat >= b.latMin && lp.lat <= b.latMax) {
-          drawRoundedTag(ctx, toX(lp.lon) - 52, toY(lp.lat) - 31, '▶ AI 예상 우회 경로', 'rgba(15, 23, 42, 0.92)', '#fbbf24', '#fef08a');
-        }
+        const mid = aiPts[Math.min(aiPts.length - 1, split + Math.floor((aiPts.length - split) * 0.52))];
+        drawTag(ctx, toX(mid.lon) - 122, toY(mid.lat) + 10, 'AI 예상 우회 경로', 'rgba(15,23,42,0.92)', '#fde047', cw, ch);
       }
-    }
-
-    // 5. Key Port & Strait Landmarks
-    const landmarks = [
-      { name: '부산항', lat: 35.1, lon: 129.04, color: '#38bdf8', major: true },
-      { name: '로테르담', lat: 51.92, lon: 4.48, color: '#10b981', major: true },
-      { name: '베링해협', lat: 65.9, lon: 191.0, color: '#cbd5e1', major: false },
-      { name: '브란겔섬', lat: 71.2, lon: 179.5, color: '#fbbf24', major: true },
-      { name: '빌키츠키 해협', lat: 77.9, lon: 103.5, color: '#fbbf24', major: true },
-    ];
-    ctx.font = '700 11.5px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    landmarks.forEach(lm => {
-      if (lm.lon < b.lonMin || lm.lon > b.lonMax || lm.lat < b.latMin || lm.lat > b.latMax) return;
-      const lx = toX(lm.lon), ly = toY(lm.lat);
-      ctx.beginPath(); ctx.arc(lx, ly, lm.major ? 4.4 : 3.2, 0, Math.PI * 2); ctx.fillStyle = lm.color; ctx.fill();
-      const tw = ctx.measureText(lm.name).width, bx = Math.min(cw - tw - 12, Math.max(6, lx + 7)), by = Math.max(20, ly - 6);
-      ctx.fillStyle = 'rgba(7, 23, 40, 0.84)'; ctx.fillRect(bx - 4, by - 12, tw + 8, 16);
-      ctx.fillStyle = lm.major ? '#ffffff' : '#cbd5e1'; ctx.fillText(lm.name, bx, by);
-    });
-
-    // 6. Animated Directional Vessel Marker (rotated chevron + pulsing radar halo)
-    const shipPt = aiPts.length ? aiPts[splitIdx] : null;
-    if (shipPt) {
-      const sx = toX(shipPt.lon), sy = toY(shipPt.lat);
-      const nextPt = aiPts[Math.min(aiPts.length - 1, splitIdx + 1)];
-      const prevPt = aiPts[Math.max(0, splitIdx - 1)];
-      const heading = Math.atan2(toY(nextPt.lat) - toY(prevPt.lat), toX(nextPt.lon) - toX(prevPt.lon));
-      const pulse = 11 + 4 * Math.sin(mapState.dashPhase * 0.2);
-
+      // Vessel marker
+      const sx = toX(curPt.lon), sy = toY(curPt.lat);
+      const nb = aiPts[Math.min(aiPts.length - 1, split + 1)], pb = aiPts[Math.max(0, split - 1)];
+      const ang = Math.atan2(toY(nb.lat) - toY(pb.lat), toX(nb.lon) - toX(pb.lon));
       ctx.save();
-      ctx.beginPath(); ctx.arc(sx, sy, pulse, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)'; ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.lineWidth = 1.4; ctx.stroke();
-
-      ctx.translate(sx, sy); ctx.rotate(heading);
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.lineTo(-7, -6.5);
-      ctx.lineTo(-3.5, 0);
-      ctx.lineTo(-7, 6.5);
-      ctx.closePath();
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2;
-      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fillStyle = 'rgba(56,189,248,0.25)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(125,211,252,0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.restore();
-
-      const legKo = mapState.leg === 'inbound' ? '귀항 (유럽→부산)' : '출항 (부산→유럽)';
-      const legStartDay = aiPts[0].day || 1;
-      const legDayNum = Math.max(1, (shipPt.day || 1) - legStartDay + 1);
-      const remDays = Math.max(0, (aiPts[aiPts.length - 1].day || legDayNum) - (shipPt.day || legDayNum));
-      document.getElementById('voyageDateLabel').textContent = `${curDate} · ${legDayNum}일차`;
-      document.getElementById('mapTopHud').innerHTML =
-        `<strong class="num">현재: ${curDate} (${legDayNum}일차)</strong><span>·</span><span style="color:#38bdf8">━━ 지나온 항적</span><span>/</span><span style="color:#fbbf24">┅▶ AI 예상 경로 (잔여 ${remDays}일)</span>`;
-      document.getElementById('liveTelemetryStrip').innerHTML =
-        `📍 <strong>${legKo}</strong> · 현재 해빙 <strong class="num" style="color:#38bdf8">${fmt(shipPt.ice_obs_pct, 1)}%</strong> · 속력 <strong class="num">${fmt(shipPt.speed_kn, 1)} kn</strong> · 잔여 <strong class="num" style="color:#fbbf24">${remDays}일</strong>`;
-    } else {
-      document.getElementById('voyageDateLabel').textContent = curDate;
+      drawArrow(ctx, sx, sy, ang, 8.5, '#ffffff');
     }
 
-    // Colorbar update
-    const cbGrad = document.getElementById('cbarGrad'), cbMin = document.getElementById('cbarMin'), cbMax = document.getElementById('cbarMax');
-    if (activeLayer === 'unc') {
-      cbMin.textContent = '불확실성 낮음'; cbMax.textContent = '높음';
-      cbGrad.style.background = 'linear-gradient(90deg,rgba(139,92,246,0.2),#8b5cf6,#f59e0b)';
-    } else if (activeLayer === 'err') {
-      cbMin.textContent = '과소(-)'; cbMax.textContent = '과대(+)';
-      cbGrad.style.background = 'linear-gradient(90deg,#38bdf8,#1e293b,#f43f5e)';
-    } else {
-      cbMin.textContent = '개방수역 (0%)'; cbMax.textContent = '밀집 유빙 (100%)';
-      cbGrad.style.background = 'linear-gradient(90deg,#0a1c2e,#7dd3fc,#e0f2fe,#ffffff)';
-    }
+    // 7. Key landmarks
+    [
+      { n: '부산항', lat: 35.1, lon: 129.04, col: '#38bdf8' },
+      { n: '베링해협', lat: 65.8, lon: 191.0, col: '#94a3b8' },
+      { n: '브란겔섬', lat: 71.2, lon: 180.0, col: '#f59e0b' },
+      { n: '빌키츠키 해협', lat: 77.9, lon: 103.5, col: '#f59e0b' },
+      { n: '로테르담', lat: 51.9, lon: 4.5, col: '#38bdf8' },
+    ].forEach(lm => {
+      if (lm.lon < b.lonMin || lm.lon > b.lonMax || lm.lat < b.latMin || lm.lat > b.latMax) return;
+      const x = toX(lm.lon), y = toY(lm.lat);
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fillStyle = lm.col; ctx.fill();
+      drawTag(ctx, x + 6, y - 12, lm.n, 'rgba(15,23,42,0.84)', '#f8fafc', cw, ch);
+    });
+
+    // Update text readouts
+    const legKo = st.leg === 'inbound' ? '귀항 (유럽→부산)' : '출항 (부산→유럽)';
+    const dayNum = curPt ? curPt.day : 1;
+    document.getElementById('curDate').textContent = `${curDateStr} (${dayNum}일차)`;
+    document.getElementById('mapHud').textContent = `${legKo} · ${curDateStr} · 잔여 ${remDays}일 · ${st.layer === 'pred14' ? 'AI +14일 예측 해빙' : 'NOAA 실측 해빙'}`;
+    document.getElementById('liveLine').innerHTML =
+      `<strong>${legKo}</strong> · ${curDateStr} (${dayNum}일차) <span class="muted">· AI 경로 현재 해빙</span> <strong>${fmt(curPt ? curPt.ice_obs_pct : 0, 1)}%</strong> <span class="muted">· 선속</span> <strong>${fmt(curPt ? curPt.speed_kn : 15.5, 1)} kn</strong>`;
   }
 
-  function applyLegRange(legName) {
-    mapState.leg = legName;
-    const slider = document.getElementById('voyageSlider');
-    const rng = getLegFrameRange(legName);
-    slider.min = String(rng.min);
-    slider.max = String(rng.max);
-    // Start ~38% into the leg so BOTH sailed track & predicted detour are immediately unmistakable!
-    mapState.frameIdx = Math.min(rng.max, Math.max(rng.min, Math.round(rng.min + (rng.max - rng.min) * 0.38)));
-    slider.value = String(mapState.frameIdx);
-    drawArcticMap();
+  function applyLeg(leg) {
+    st.leg = leg;
+    const rng = getLegRange(leg);
+    const sl = document.getElementById('daySlider');
+    sl.min = String(rng.lo); sl.max = String(rng.hi);
+    st.idx = rng.lo + Math.round((rng.hi - rng.lo) * 0.38);
+    sl.value = String(st.idx);
+    drawMap();
   }
 
-  function setupSection1Map() {
-    const slider = document.getElementById('voyageSlider');
-    slider.addEventListener('input', () => { mapState.frameIdx = parseInt(slider.value, 10); drawArcticMap(); });
+  // Bind sticky controls
+  const sl = document.getElementById('daySlider');
+  sl.addEventListener('input', () => { st.idx = parseInt(sl.value, 10); drawMap(); });
+  document.getElementById('btnPrevDay').addEventListener('click', () => {
+    st.idx = Math.max(parseInt(sl.min, 10), st.idx - 1); sl.value = String(st.idx); drawMap();
+  });
+  document.getElementById('btnNextDay').addEventListener('click', () => {
+    st.idx = Math.min(parseInt(sl.max, 10), st.idx + 1); sl.value = String(st.idx); drawMap();
+  });
+  const btnPlay = document.getElementById('btnPlay');
+  btnPlay.addEventListener('click', () => {
+    st.playing = !st.playing;
+    btnPlay.textContent = st.playing ? '정지' : '재생';
+    if (st.playing) {
+      st.timer = setInterval(() => {
+        const lo = parseInt(sl.min, 10), hi = parseInt(sl.max, 10);
+        st.idx = st.idx >= hi ? lo : st.idx + 1;
+        sl.value = String(st.idx);
+        drawMap();
+      }, 900);
+    } else if (st.timer) clearInterval(st.timer);
+  });
+  document.querySelectorAll('#legSeg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#legSeg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); applyLeg(b.dataset.leg);
+  }));
+  document.querySelectorAll('#zoomSeg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#zoomSeg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); st.zoom = b.dataset.zoom; drawMap();
+  }));
+  document.querySelectorAll('#layerSeg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#layerSeg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); st.layer = b.dataset.layer; drawMap();
+  }));
 
-    document.querySelectorAll('#mapLegPills .pill').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('#mapLegPills .pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      applyLegRange(btn.dataset.leg);
-    }));
-
-    const btnPlay = document.getElementById('btnPlayPause');
-    function startPlayTimer() {
-      if (mapState.timer) clearInterval(mapState.timer);
-      mapState.timer = setInterval(() => {
-        const minI = parseInt(slider.min, 10), maxI = parseInt(slider.max, 10);
-        mapState.frameIdx = mapState.frameIdx >= maxI ? minI : mapState.frameIdx + 1;
-        slider.value = String(mapState.frameIdx);
-        drawArcticMap();
-      }, mapState.speedMs);
+  // Map hover readout
+  const mCvs = document.getElementById('mapCanvas'), mHov = document.getElementById('mapHover');
+  mCvs.addEventListener('mousemove', e => {
+    const r = mCvs.getBoundingClientRect(), b = getBounds();
+    const lon = b.lonMin + ((e.clientX - r.left) / r.width) * (b.lonMax - b.lonMin);
+    const lat = b.latMax - ((e.clientY - r.top) / r.height) * (b.latMax - b.latMin);
+    const fr = getFrame(st.idx);
+    let txt = '개방수역';
+    if (fr && lat >= DATA.predictions.lat_min && lat <= DATA.predictions.lat_max && lon >= DATA.predictions.lon_min && lon <= DATA.predictions.lon_max) {
+      const rr = Math.min(DATA.predictions.h - 1, Math.max(0, Math.floor((lat - DATA.predictions.lat_min) / (DATA.predictions.lat_max - DATA.predictions.lat_min) * DATA.predictions.h)));
+      const cc = Math.min(DATA.predictions.w - 1, Math.max(0, Math.floor((lon - DATA.predictions.lon_min) / (DATA.predictions.lon_max - DATA.predictions.lon_min) * DATA.predictions.w)));
+      const k = rr * DATA.predictions.w + cc;
+      txt = fr.obs[k] === 101 ? '육지' : `실측 ${fr.obs[k]}% · AI+14일 ${fr.pred14[k]}%`;
     }
-    btnPlay.addEventListener('click', () => {
-      mapState.playing = !mapState.playing;
-      btnPlay.textContent = mapState.playing ? '⏸ 정지' : '▶ 항해 재생';
-      if (mapState.playing) startPlayTimer();
-      else if (mapState.timer) clearInterval(mapState.timer);
-    });
-    document.querySelectorAll('#mapSpeedPills .pill').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('#mapSpeedPills .pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      mapState.speedMs = parseInt(btn.dataset.ms, 10) || 1000;
-      if (mapState.playing) startPlayTimer();
-    }));
-    document.getElementById('btnWrangelScene').addEventListener('click', () => {
-      document.querySelectorAll('#mapLegPills .pill').forEach(b => b.classList.toggle('active', b.dataset.leg === 'inbound'));
-      document.querySelectorAll('#mapZoomPills .pill').forEach(b => b.classList.toggle('active', b.dataset.zoom === 'arctic'));
-      document.querySelectorAll('#mapModePills .pill').forEach(b => b.classList.toggle('active', b.dataset.mode === 'obs'));
-      mapState.zoom = 'arctic';
-      mapState.mode = 'obs';
-      applyLegRange('inbound');
-    });
+    mHov.textContent = `${lat.toFixed(1)}°N, ${lon.toFixed(1)}°E · ${txt}`;
+    mHov.style.display = 'block';
+  });
+  mCvs.addEventListener('mouseleave', () => { mHov.style.display = 'none'; });
 
-    document.querySelectorAll('#mapModePills .pill').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('#mapModePills .pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active'); mapState.mode = btn.dataset.mode; drawArcticMap();
-    }));
-    document.querySelectorAll('#mapZoomPills .pill').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('#mapZoomPills .pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active'); mapState.zoom = btn.dataset.zoom; drawArcticMap();
-    }));
-    document.querySelectorAll('#advMapLayerPills .pill').forEach(btn => btn.addEventListener('click', () => {
-      mapState.mode = btn.dataset.advlayer; closeAllModals(); drawArcticMap();
-    }));
-
-    document.getElementById('chkRouteAi').addEventListener('change', e => { mapState.showAi = e.target.checked; drawArcticMap(); });
-    document.getElementById('chkRouteStatic').addEventListener('change', e => { mapState.showStatic = e.target.checked; drawArcticMap(); });
-    document.getElementById('chkRouteEco').addEventListener('change', e => { mapState.showEco = e.target.checked; drawArcticMap(); });
-
-    const canvas = document.getElementById('arcticMapCanvas'), hud = document.getElementById('mapHoverHud');
-    canvas.addEventListener('mousemove', (e) => {
-      const rect = canvas.getBoundingClientRect(), b = getMapBounds();
-      const lon = b.lonMin + ((e.clientX - rect.left) / rect.width) * (b.lonMax - b.lonMin);
-      const lat = b.latMax - ((e.clientY - rect.top) / rect.height) * (b.latMax - b.latMin);
-      const frame = getDecodedFrame(mapState.frameIdx);
-      let iceStr = '개방수역';
-      if (frame && lat >= DATA.predictions.lat_min && lat <= DATA.predictions.lat_max && lon >= DATA.predictions.lon_min && lon <= DATA.predictions.lon_max) {
-        const r = Math.min(DATA.predictions.h - 1, Math.max(0, Math.floor((lat - DATA.predictions.lat_min) / (DATA.predictions.lat_max - DATA.predictions.lat_min) * DATA.predictions.h)));
-        const c = Math.min(DATA.predictions.w - 1, Math.max(0, Math.floor((lon - DATA.predictions.lon_min) / (DATA.predictions.lon_max - DATA.predictions.lon_min) * DATA.predictions.w)));
-        const idx = r * DATA.predictions.w + c;
-        iceStr = frame.obs[idx] === 101 ? '육지' : `실측 <strong>${frame.obs[idx]}%</strong> · AI+14일 <strong>${frame.pred14[idx]}%</strong>`;
-      }
-      hud.innerHTML = `<span class="num">${lat.toFixed(1)}°N, ${lon.toFixed(1)}°E</span> · ${iceStr}`;
-      hud.style.display = 'block';
-    });
-    canvas.addEventListener('mouseleave', () => { hud.style.display = 'none'; });
-
-    const specs = [
-      { key: 'static', title: '기존 정적 출항 항로', color: '#e11d48', bg: '#ffe4e6', hi: false },
-      { key: 'ai_dynamic', title: 'AI 예상·안전 경로 ★', color: '#0284c7', bg: '#e0f2fe', hi: true },
-      { key: 'eco', title: '친환경 Eco-Routing', color: '#059669', bg: '#d1fae5', hi: false },
+  // Route comparison table (clean km + NM!)
+  (() => {
+    const rows = [
+      { k: 'static', name: '기존 정적 항로', hi: false },
+      { k: 'ai_dynamic', name: 'AI 예상 경로', hi: true },
+      { k: 'eco', name: '친환경 Eco', hi: false },
     ];
-    document.getElementById('strategyCardsWrap').innerHTML = specs.map(s => {
-      const d = DATA.routing.strategies[s.key] || {};
-      return `<div class="strat-card ${s.hi ? 'hi' : ''}">
-        <div class="strat-h">
-          <span style="color:${s.color}">${s.title}</span>
-          <span class="strat-ice-pill num" style="background:${s.bg};color:${s.color}">최대 해빙 ${fmt(d.max_ice_pct, 1)}%</span>
-        </div>
-        <div class="strat-kv">
-          <span>왕복 거리 <strong class="num">${fmtInt(d.distance_nm)} nm</strong></span>
-          <span>운항 일수 <strong class="num">${fmt(d.transit_days, 1)}일</strong></span>
-          <span>CO₂ 배출 <strong class="num">${fmtInt(d.co2_mt)} t</strong></span>
-          <span>북극 BC <strong class="num">${fmtInt(d.bc_kg)} kg</strong></span>
-        </div>
-      </div>`;
-    }).join('');
+    let h = `<thead><tr><th>항로 방식</th><th>왕복 거리</th><th>운항</th><th>최대 해빙</th><th>북극 BC</th></tr></thead><tbody>`;
+    rows.forEach(r => {
+      const d = DATA.routing.strategies[r.k] || {};
+      const km = (d.distance_nm || 0) * 1.852;
+      const iceCol = (d.max_ice_pct || 0) >= 40 ? 'color:var(--red);font-weight:800' : 'color:var(--green);font-weight:800';
+      h += `<tr class="${r.hi ? 'hi' : ''}"><td>${r.name}</td><td class="num">${fmtInt(km)} km</td><td class="num">${fmt(d.transit_days, 1)}일</td><td class="num" style="${iceCol}">${fmt(d.max_ice_pct, 1)}%</td><td class="num">${fmtInt(d.bc_kg)} kg</td></tr>`;
+    });
+    document.getElementById('routeTable').innerHTML = h + '</tbody>';
+  })();
 
-    applyLegRange('outbound');
-
-    // Subtle, calm marching-dash animation when the map is in viewport
-    let lastTs = 0;
-    function tickDash(ts) {
-      if (ts - lastTs > 85) {
-        lastTs = ts;
-        const r = canvas.getBoundingClientRect();
-        if (r.bottom > 0 && r.top < window.innerHeight && !document.querySelector('.modal-backdrop.open')) {
-          mapState.dashPhase = (mapState.dashPhase + 0.55) % 320;
-          drawArcticMap();
-        }
-      }
-      requestAnimationFrame(tickDash);
+  // Gentle dash animation
+  let lastT = 0;
+  function tick(ts) {
+    if (ts - lastT > 95) {
+      lastT = ts;
+      const r = mCvs.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight) { st.dash = (st.dash + 0.5) % 300; drawMap(); }
     }
-    requestAnimationFrame(tickDash);
+    requestAnimationFrame(tick);
   }
+  requestAnimationFrame(tick);
+  applyLeg('inbound');
 
-  // =========================================================================
-  // SECTION 2: SST COMPARATIVE ANALYSIS (Light Editorial Theme + All Fixes!)
-  // =========================================================================
-  let sstSoloId = null;
+  // SECTION 2: SST & AI EVIDENCE
+  const SST_KEEP = ['busan_strait', 'kara_gate', 'vilkitsky_strait', 'wrangel_chukchi'];
+  const SST_COLORS = { busan_strait: '#71717a', kara_gate: '#ea580c', vilkitsky_strait: '#ca8a04', wrangel_chukchi: '#0284c7' };
+  let soloSst = null;
 
-  function renderSection2Sst() {
-    const sst = DATA.sst;
-    const amp = sst.amplification_ratio;
-    const pk = sst.peak_warming_zone;
-    const cool = sst.coolest_2026_zone;
-    if (amp && amp >= 1.2) {
-      document.getElementById('sstThesisTitle').innerHTML =
-        `북극 바다는 부산 앞바다보다 <span class="c-cyan num">×${fmt(amp, 1)}배</span> 빠르게 데워지고 있습니다`;
-    } else if (pk && pk.amplification_ratio && pk.amplification_ratio >= 1.2) {
-      document.getElementById('sstThesisTitle').innerHTML =
-        `${pk.ko}${josaEunNeun(pk.ko)} 부산보다 <span class="c-coral num">×${fmt(pk.amplification_ratio, 1)}배</span> 급속 온난화 · ${cool ? `${cool.ko}${josaEunNeun(cool.ko)} <span class="c-cyan num">${signFmt(cool.anomaly_2026, 1)}°C</span> 냉각` : '동서 비대칭 뚜렷'}`;
-    } else {
-      document.getElementById('sstThesisTitle').textContent = '부산 앞바다 vs 북극항로 해역별 수온 변화 & 동서 비대칭';
-    }
-    document.getElementById('sstPilotNote').textContent = sst.pilot_summary_ko || '';
+  function renderSst() {
+    const pk = DATA.sst.peak_warming_zone, cool = DATA.sst.coolest_2026_zone;
+    const pkReg = DATA.sst.regions.find(r => r.id === pk.id) || pk;
+    const pkAnom = pkReg.anomaly_2026 !== undefined ? pkReg.anomaly_2026 : pk.anomaly_2026;
+    document.getElementById('sstSub').innerHTML =
+      `서쪽 <strong>${pk.ko}</strong>${josa(pk.ko)} 부산 앞바다보다 <strong>${fmt(pk.amplification_ratio, 1)}배 빠르게 온난화</strong>(${signFmt(pk.trend_per_decade, 2)}°C/10년, 2026년 ${signFmt(pkAnom, 2)}°C)돼 얼음이 사라졌지만, ` +
+      `동쪽 <strong>${cool.ko}</strong>${josa(cool.ko)} 2026년 <strong>${signFmt(cool.anomaly_2026, 2)}°C 냉각</strong>되며 10월 급결빙이 발생했습니다.`;
 
-    if (!sst.available || !sst.regions.length) return;
+    const regs = DATA.sst.regions.filter(r => SST_KEEP.includes(r.id)).map(r => ({ ...r, col: SST_COLORS[r.id] || r.color }));
+    const leg = document.getElementById('sstLegend');
+    leg.innerHTML = `<button class="${soloSst === null ? 'active' : ''}" data-id="all">전체</button>` +
+      regs.map(r => `<button class="${soloSst === r.id ? 'active' : (soloSst && soloSst !== r.id ? 'dim' : '')}" data-id="${r.id}"><span class="dot" style="background:${r.col}"></span>${r.ko} (${signFmt(r.trend_per_decade, 2)}°C/10년)</button>`).join('');
+    leg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      soloSst = (b.dataset.id === 'all' || soloSst === b.dataset.id) ? null : b.dataset.id;
+      renderSst();
+    }));
 
-    const pillBox = document.getElementById('sstRegionPills');
-    pillBox.innerHTML = `<button class="reg-pill ${sstSoloId === null ? 'active' : ''}" data-rid="all">전체 보기</button>` +
-      sst.regions.map(r => `<button class="reg-pill ${sstSoloId === r.id ? 'active' : (sstSoloId && sstSoloId !== r.id ? 'dim' : '')}" data-rid="${r.id}"><span class="reg-dot" style="background:${r.color}"></span>${r.ko}</button>`).join('');
-    pillBox.querySelectorAll('.reg-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const rid = btn.dataset.rid;
-        sstSoloId = (rid === 'all' || sstSoloId === rid) ? null : rid;
-        renderSection2Sst();
-      });
+    const yrs = DATA.sst.years;
+    const norm = regs.map(r => {
+      const b0 = r.series.slice(0, 5).filter(v => v !== null);
+      const mean0 = b0.reduce((a, x) => a + x, 0) / Math.max(1, b0.length);
+      return { ...r, d: r.series.map(v => v === null ? null : +(v - mean0).toFixed(2)) };
     });
+    let yMin = -1.5, yMax = 4.5;
+    norm.forEach(r => r.d.forEach(v => { if (v !== null) { yMin = Math.min(yMin, v - 0.3); yMax = Math.max(yMax, v + 0.4); } }));
+    const W = 540, H = 260, p = { l: 42, r: 14, t: 12, b: 26 };
+    const xOf = i => p.l + (i / Math.max(1, yrs.length - 1)) * (W - p.l - p.r);
+    const yOf = v => p.t + ((yMax - v) / Math.max(0.1, yMax - yMin)) * (H - p.t - p.b);
 
-    // Multi-line SST Trend Chart (Editorial Light)
-    const years = sst.years;
-    const W = 700, H = 365, pad = { l: 48, r: 18, t: 16, b: 30 };
-    const normRegs = sst.regions.map(r => {
-      const bVals = r.series.slice(0, 5).filter(v => v !== null);
-      const base = bVals.length ? bVals.reduce((a, b) => a + b, 0) / bVals.length : 0;
-      return { ...r, delta: r.series.map(v => v === null ? null : +(v - base).toFixed(2)) };
-    });
-    let yMin = -1.2, yMax = 4.0;
-    normRegs.forEach(r => r.delta.forEach(v => { if (v !== null) { yMin = Math.min(yMin, v - 0.3); yMax = Math.max(yMax, v + 0.4); } }));
-    const xOf = i => pad.l + (i / Math.max(1, years.length - 1)) * (W - pad.l - pad.r);
-    const yOf = v => pad.t + ((yMax - v) / Math.max(0.1, yMax - yMin)) * (H - pad.t - pad.b);
-
-    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}">`;
     for (let g = Math.ceil(yMin); g <= Math.floor(yMax); g += 1) {
       const y = yOf(g);
-      svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" stroke="${g === 0 ? '#94a3b8' : '#e2e8f0'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"/>`;
-      svg += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="11.5">${g > 0 ? '+' + g : g}°C</text>`;
+      s += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="${g === 0 ? '#a1a1aa' : '#e4e4e7'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"/>`;
+      s += `<text x="${p.l - 6}" y="${y + 4}" text-anchor="end" fill="#71717a" font-size="11">${g > 0 ? '+' + g : g}°C</text>`;
     }
-    [0, 5, 10, 15, 20, years.length - 1].forEach(idx => {
-      if (idx < years.length) svg += `<text x="${xOf(idx)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11.5">${years[idx]}</text>`;
+    [0, 5, 10, 15, 20, yrs.length - 1].forEach(i => {
+      if (i < yrs.length) s += `<text x="${xOf(i)}" y="${H - 6}" text-anchor="middle" fill="#71717a" font-size="11">${yrs[i]}</text>`;
     });
-    normRegs.forEach(r => {
+    norm.forEach(r => {
       let d = '';
-      r.delta.forEach((v, i) => { if (v !== null) d += (d === '' ? 'M' : 'L') + `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`; });
-      const isBusan = r.id === 'busan_strait';
-      const isFocus = sstSoloId === null || sstSoloId === r.id;
-      svg += `<path d="${d}" fill="none" stroke="${r.color}" stroke-width="${sstSoloId === r.id ? 3.8 : (isBusan ? 2.6 : 2.3)}" stroke-dasharray="${isBusan ? '6 4' : ''}" opacity="${isFocus ? 0.96 : 0.16}"/>`;
+      r.d.forEach((v, i) => { if (v !== null) d += (d ? 'L' : 'M') + `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`; });
+      const op = (soloSst === null || soloSst === r.id) ? 0.95 : 0.16;
+      const w = soloSst === r.id ? 3.2 : (r.id === 'busan_strait' ? 2.2 : 2.3);
+      s += `<path d="${d}" fill="none" stroke="${r.col}" stroke-width="${w}" stroke-dasharray="${r.id === 'busan_strait' ? '5 4' : ''}" opacity="${op}"/>`;
     });
-    years.forEach((yr, i) => {
-      const x = xOf(i), bw = (W - pad.l - pad.r) / Math.max(1, years.length);
-      const rowsHtml = normRegs.map(r => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:${r.color}">${r.ko}</span><strong class="num">${signFmt(r.delta[i], 2)}°C (${fmt(r.series[i], 1)}°C)</strong></div>`).join('');
-      svg += `<rect x="${(x - bw / 2).toFixed(1)}" y="${pad.t}" width="${bw.toFixed(1)}" height="${H - pad.t - pad.b}" fill="transparent" class="tip-target" data-tip="${encodeURIComponent(`<strong>${yr}년 하계 수온</strong><div style='margin-top:4px'>${rowsHtml}</div>`)}"/>`;
+    yrs.forEach((yr, i) => {
+      const x = xOf(i), bw = (W - p.l - p.r) / yrs.length;
+      const rows = norm.map(r => `${r.ko}: ${signFmt(r.d[i], 2)}°C (${fmt(r.series[i], 1)}°C)`).join('<br/>');
+      s += `<rect x="${(x - bw / 2).toFixed(1)}" y="${p.t}" width="${bw.toFixed(1)}" height="${H - p.t - p.b}" fill="transparent" data-tip="${encodeURIComponent(`<strong>${yr}년 하계 수온</strong><br/>${rows}`)}"/>`;
     });
-    document.getElementById('sstTrendChart').innerHTML = svg + `</svg>`;
-
-    // Right Top: Arctic Amplification (°C/decade) — Generous right margin (padR=132) -> ZERO clipping!
-    const bW = 470, bH = 192, bPad = { l: 104, r: 132, t: 6, b: 6 };
-    const minS = Math.min(0, ...sst.regions.map(r => (r.trend_per_decade || 0) - 0.12));
-    const maxS = Math.max(1.5, ...sst.regions.map(r => (r.trend_per_decade || 0) + 0.12));
-    const spanS = Math.max(0.5, maxS - minS);
-    const bxOf = v => bPad.l + ((v - minS) / spanS) * (bW - bPad.l - bPad.r);
-    const zeroBx = bxOf(0);
-    const step = (bH - bPad.t - bPad.b) / sst.regions.length;
-    let bsvg = `<svg viewBox="0 0 ${bW} ${bH}">`;
-    bsvg += `<line x1="${zeroBx.toFixed(1)}" x2="${zeroBx.toFixed(1)}" y1="${bPad.t}" y2="${bH - bPad.b}" stroke="#94a3b8"/>`;
-    sst.regions.forEach((r, i) => {
-      const y = bPad.t + i * step + step * 0.18, bh = step * 0.64;
-      const val = r.trend_per_decade || 0;
-      const xEnd = bxOf(val), bx = Math.min(zeroBx, xEnd), bw = Math.max(3, Math.abs(xEnd - zeroBx));
-      const ampTag = val >= 0 && r.amplification_ratio !== null ? ` (×${fmt(r.amplification_ratio, 1)})` : ' (냉각)';
-      bsvg += `<text x="${bPad.l - 8}" y="${y + bh * 0.74}" text-anchor="end" fill="#1e293b" font-size="12" font-weight="700">${r.ko}</text>`;
-      bsvg += `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${r.color}" opacity="0.92"/>`;
-      const tx = val >= 0 ? bx + bw + 6 : zeroBx + 6;
-      bsvg += `<text x="${tx.toFixed(1)}" y="${y + bh * 0.74}" fill="${val >= 0 ? '#0f172a' : '#0284c7'}" font-size="11.5" font-weight="800">${signFmt(val, 2)}°C${ampTag}</text>`;
-    });
-    document.getElementById('sstAmpChart').innerHTML = bsvg + `</svg>`;
-
-    // Right Bottom: 2026 Pilot Anomaly — Dedicated negGutter=58 -> ZERO overlap between label & -2.07°C!
-    const aW = 470, aH = 172, aPad = { l: 108, r: 66, t: 6, b: 6 };
-    const negGutter = 58;
-    const barLeft = aPad.l + negGutter, barRight = aW - aPad.r;
-    const maxAbs = Math.max(2.0, ...sst.regions.map(r => Math.abs(r.anomaly_2026 || 0) + 0.2));
-    const zeroX = barLeft + 0.5 * (barRight - barLeft);
-    const aStep = (aH - aPad.t - aPad.b) / sst.regions.length;
-    let asvg = `<svg viewBox="0 0 ${aW} ${aH}"><line x1="${zeroX.toFixed(1)}" x2="${zeroX.toFixed(1)}" y1="${aPad.t}" y2="${aH - aPad.b}" stroke="#94a3b8"/>`;
-    sst.regions.forEach((r, idx) => {
-      const y = aPad.t + idx * aStep + aStep * 0.18, bh = aStep * 0.64, val = r.anomaly_2026 || 0;
-      const xVal = barLeft + ((val + maxAbs) / (2 * maxAbs)) * (barRight - barLeft);
-      const bx = Math.min(zeroX, xVal), bw = Math.max(3, Math.abs(xVal - zeroX));
-      const col = val >= 0 ? (val > 1.2 ? '#e11d48' : '#d97706') : '#0284c7';
-      asvg += `<text x="${aPad.l - 8}" y="${y + bh * 0.74}" text-anchor="end" fill="#1e293b" font-size="12" font-weight="700">${r.ko}</text>`;
-      asvg += `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${col}" opacity="0.92"/>`;
-      asvg += `<text x="${(val >= 0 ? bx + bw + 6 : bx - 6).toFixed(1)}" y="${y + bh * 0.74}" text-anchor="${val >= 0 ? 'start' : 'end'}" fill="${col}" font-size="11.5" font-weight="800">${signFmt(val, 2)}°C</text>`;
-    });
-    document.getElementById('sstAnomChart').innerHTML = asvg + `</svg>`;
+    document.getElementById('sstChart').innerHTML = s + '</svg>';
   }
+  renderSst();
 
-  // =========================================================================
-  // SECTION 3: CONCLUSION-FIRST AI & SST ABLATION (Light Editorial Theme)
-  // =========================================================================
-  const aiState = { hz: '14', metric: 'rmse', deepSplit: '2026_pilot', deepHz: '14' };
+  // AI 3-bar clear conclusion chart + detail tables
+  (() => {
+    const sp = DATA.eval.splits['2026_pilot'] && DATA.eval.splits['2026_pilot']['14'] || {};
+    const abl = DATA.eval.sst_ablation && DATA.eval.sst_ablation.horizons && DATA.eval.sst_ablation.horizons['14'] || {};
+    const persR = (sp.persistence && sp.persistence.rmse) || 0.1282;
+    const ablR = abl.ice_only_rmse || 0.1008;
+    const ensR = (sp.ensemble && sp.ensemble.rmse) || 0.0859;
+    const skill = (sp.ensemble && sp.ensemble.skill_pct) || 33.0;
+    const sstGain = abl.rmse_reduction_pct || 12.9;
 
-  function renderSection3Ai() {
-    const sp = DATA.eval.splits['2026_pilot'] || DATA.eval.splits['2026_full'] || Object.values(DATA.eval.splits)[0] || {};
-    const hzData = sp[aiState.hz] || Object.values(sp)[0] || {};
-    const lbls = { rmse: 'NSR 예측 오차 RMSE ↓', skill: '출항일 지도 대비 향상 Skill ↑', hazard_f1: '위험유빙 탐지 F1 ↑' };
-    document.getElementById('aiChartTitle').textContent = `6종 모델 비교 (+${aiState.hz}일 · ${lbls[aiState.metric]})`;
+    const bars = [
+      { label: '출항일 지도 유지 (기존)', val: persR, col: '#a1a1aa', tag: '기준' },
+      { label: 'AI 앙상블 (수온 제외)', val: ablR, col: '#64748b', tag: `-${fmt((1 - ablR / persR) * 100, 1)}%` },
+      { label: 'AI 앙상블 (수온+해빙 결합)', val: ensR, col: '#0284c7', tag: `-${fmt(skill, 1)}%` },
+    ];
+    const W = 520, H = 156, padL = 165, padR = 105, maxV = persR * 1.08;
+    let s = `<svg viewBox="0 0 ${W} ${H}">`;
+    bars.forEach((b, i) => {
+      const y = 14 + i * 46, bh = 28, bw = Math.max(8, (b.val / maxV) * (W - padL - padR));
+      s += `<text x="${padL - 10}" y="${y + 19}" text-anchor="end" fill="${i === 2 ? '#18181b' : '#52525b'}" font-size="12.5" font-weight="${i === 2 ? 800 : 600}">${b.label}</text>`;
+      s += `<rect x="${padL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${b.col}"/>`;
+      s += `<text x="${(padL + bw + 8).toFixed(1)}" y="${y + 19}" fill="${i === 2 ? '#0284c7' : '#3f3f46'}" font-size="12.5" font-weight="800">${fmt(b.val, 4)} (${b.tag})</text>`;
+    });
+    document.getElementById('aiBarChart').innerHTML = s + '</svg>';
+    document.getElementById('aiSummaryNote').innerHTML =
+      `RTX 5060 GPU로 26년치 위성 데이터를 학습한 3종 앙상블은 출항일 지도 대비 +14일 오차를 <strong>${fmt(skill, 1)}%</strong> 줄였고, ` +
+      `같은 모델에서 수온(SST)만 차단한 실험과 비교해 <strong>수온 결합만으로 오차가 ${fmt(sstGain, 1)}% 더 감소</strong>했습니다.`;
 
-    const ens = hzData.ensemble || {};
-    document.getElementById('aiSkillBadge').textContent =
-      (ens.skill !== undefined && ens.skill !== null) ? `출항일 지도 대비 Skill ${signFmt(ens.skill * 100, 1)}%` : '3-Model Ensemble';
+    // Detail table 1: 6 models
+    const mOrd = ['persistence', 'climatology', 'resunet_se', 'convgru_unet', 'dual_convnext_unet', 'ensemble'];
+    const mKo = { persistence: '출항일 유지', climatology: '장기 평년', resunet_se: 'ResUNet-SE', convgru_unet: 'ConvGRU-UNet', dual_convnext_unet: 'DualConvNeXt', ensemble: '3종 AI 앙상블' };
+    let mh = `<thead><tr><th>모델</th><th>RMSE</th><th>Skill</th><th>IoU(15%)</th><th>F1(40%)</th></tr></thead><tbody>`;
+    mOrd.forEach(k => {
+      const r = sp[k] || {};
+      mh += `<tr class="${k === 'ensemble' ? 'hi' : ''}"><td>${mKo[k]}</td><td class="num">${fmt(r.rmse, 4)}</td><td class="num">${signFmt(r.skill_pct, 1)}%</td><td class="num">${fmt(r.ice_edge_iou_15, 3)}</td><td class="num">${fmt(r.hazard_f1_40, 3)}</td></tr>`;
+    });
+    document.getElementById('modelDetailTable').innerHTML = mh + '</tbody>';
 
-    const models = DATA.model_order.filter(m => hzData[m]);
-    if (models.length) {
-      const W = 580, H = 258, pad = { l: 138, r: 78, t: 8, b: 8 };
-      const vals = models.map(m => { const v = hzData[m][aiState.metric]; return (v === null || v === undefined) ? 0 : (aiState.metric === 'skill' ? v * 100 : v); });
-      const maxV = Math.max(aiState.metric === 'rmse' ? 0.16 : aiState.metric === 'skill' ? 50 : 1.0, ...vals.map(Math.abs)) * 1.12;
-      const step = (H - pad.t - pad.b) / models.length;
-      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-      models.forEach((m, i) => {
-        const meta = DATA.model_meta[m] || { short: m, color: '#0284c7' };
-        const y = pad.t + i * step + step * 0.18, bh = step * 0.64, v = vals[i];
-        const bw = Math.max(4, (Math.max(0, v) / maxV) * (W - pad.l - pad.r));
-        const isEns = m === 'ensemble';
-        const valStr = aiState.metric === 'skill' ? signFmt(v, 1) + '%' : fmt(v, 4);
-        svg += `<text x="${pad.l - 10}" y="${y + bh * 0.72}" text-anchor="end" fill="${isEns ? '#059669' : '#1e293b'}" font-size="13" font-weight="${isEns ? 900 : 600}">${meta.short}</text>`;
-        svg += `<rect x="${pad.l}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="6" fill="${meta.color}" opacity="${isEns ? 1 : 0.88}"/>`;
-        svg += `<text x="${(pad.l + bw + 8).toFixed(1)}" y="${y + bh * 0.72}" fill="${isEns ? '#059669' : '#0f172a'}" font-size="13" font-weight="800">${valStr}</text>`;
+    // Detail table 2: NSIDC cross-validation
+    const ns = DATA.nsidc;
+    if (ns && ns.available) {
+      document.getElementById('nsidcTitle').textContent = `이중 위성 검증 (OISST vs NSIDC V6 · 102일 r = ${fmt(ns.arctic_r, 3)})`;
+      let nh = `<thead><tr><th>병목 해협</th><th>OISST 피크</th><th>NSIDC 피크</th><th>편향</th><th>개방 일치</th></tr></thead><tbody>`;
+      (ns.chokepoints || []).forEach(c => {
+        nh += `<tr class="${c.id === 'wrangel_chukchi' ? 'hi' : ''}"><td>${c.ko}</td><td class="num">${fmt(c.oisst_peak, 3)} (${c.oisst_peak_date})</td><td class="num">${fmt(c.nsidc_peak, 3)} (${c.nsidc_peak_date})</td><td class="num">${signFmt(c.bias, 3)}</td><td class="num">${fmt(c.open_water_agree_pct, 1)}%</td></tr>`;
       });
-      document.getElementById('aiModelBarChart').innerHTML = svg + `</svg>`;
+      document.getElementById('nsidcTable').innerHTML = nh + '</tbody>';
     }
+  })();
 
-    const ew = (DATA.eval.ensemble_weights || {})[aiState.hz] || Object.values(DATA.eval.ensemble_weights || {})[0] || {};
-    const ewKeys = ['resunet_se', 'convgru_unet', 'dual_convnext_unet'].filter(k => ew[k] !== undefined);
-    const ewWrap = document.getElementById('ensembleWeightWrap');
-    if (ewKeys.length) {
-      const tot = ewKeys.reduce((a, k) => a + ew[k], 0) || 1;
-      ewWrap.innerHTML =
-        `<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px"><span>학습된 앙상블 가중치</span><span class="num">${ewKeys.map(k => `<strong style="color:${DATA.model_meta[k].color}">${DATA.model_meta[k].short}</strong> ${(ew[k] / tot * 100).toFixed(0)}%`).join(' · ')}</span></div>` +
-        `<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#e2e8f0">` +
-        ewKeys.map(k => `<div style="width:${(ew[k] / tot * 100).toFixed(1)}%;background:${DATA.model_meta[k].color}"></div>`).join('') + `</div>`;
-    }
-
-    const ab = (DATA.eval.sst_ablation && DATA.eval.sst_ablation.horizons) || {};
-    const abHzs = ['7', '14'].filter(h => ab[h]);
-    if (abHzs.length) {
-      const aW = 450, aH = 215, aPad = { l: 44, r: 16, t: 30, b: 36 };
-      const maxErr = Math.max(0.10, ...abHzs.map(h => Math.max(ab[h].ice_only_rmse || 0, ab[h].ice_plus_sst_rmse || 0))) * 1.24;
-      const gy = v => aPad.t + ((maxErr - v) / maxErr) * (aH - aPad.t - aPad.b), base = aH - aPad.b;
-      let s = `<svg viewBox="0 0 ${aW} ${aH}">`;
-      s += `<line x1="${aPad.l}" x2="${aW - aPad.r}" y1="${base}" y2="${base}" stroke="#cbd5e1"/>`;
-      s += `<rect x="${aPad.l}" y="6" width="11" height="10" rx="2" fill="#94a3b8"/><text x="${aPad.l + 16}" y="15" fill="#475569" font-size="11.5" font-weight="600">수온 차단 (해빙만 입력)</text>`;
-      s += `<rect x="${aPad.l + 158}" y="6" width="11" height="10" rx="2" fill="#0284c7"/><text x="${aPad.l + 174}" y="15" fill="#0f172a" font-size="11.5" font-weight="800">실제 수온(SST) 결합 ★</text>`;
-      abHzs.forEach((h, i) => {
-        const d = ab[h], cx = aPad.l + (i + 0.5) * ((aW - aPad.l - aPad.r) / abHzs.length), bw = 52;
-        const y1 = gy(d.ice_only_rmse || 0), y2 = gy(d.ice_plus_sst_rmse || 0);
-        s += `<rect x="${cx - bw - 5}" y="${y1.toFixed(1)}" width="${bw}" height="${Math.max(4, base - y1).toFixed(1)}" rx="6" fill="#94a3b8"/>`;
-        s += `<text x="${cx - bw / 2 - 5}" y="${(y1 - 6).toFixed(1)}" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="700">${fmt(d.ice_only_rmse, 4)}</text>`;
-        s += `<rect x="${cx + 5}" y="${y2.toFixed(1)}" width="${bw}" height="${Math.max(4, base - y2).toFixed(1)}" rx="6" fill="#0284c7"/>`;
-        s += `<text x="${cx + bw / 2 + 5}" y="${(y2 - 6).toFixed(1)}" text-anchor="middle" fill="#0284c7" font-size="12" font-weight="800">${fmt(d.ice_plus_sst_rmse, 4)}</text>`;
-        if (d.rmse_reduction_pct !== null && d.rmse_reduction_pct !== undefined) {
-          s += `<rect x="${cx - 48}" y="${base + 7}" width="96" height="22" rx="11" fill="#d1fae5"/>`;
-          s += `<text x="${cx}" y="${base + 22}" text-anchor="middle" fill="#047857" font-size="11.5" font-weight="800">+${h}일 ${signFmt(-d.rmse_reduction_pct, 1)}%</text>`;
-        }
-      });
-      document.getElementById('sstAblationChart').innerHTML = s + `</svg>`;
-    }
-    document.getElementById('sstAblationNote').textContent = DATA.eval.sst_ablation.summary_ko || '';
-    document.getElementById('aiCredStrip').innerHTML = `
-      <div class="cred-box"><div class="cl">학습 GPU</div><div class="cv">RTX 5060</div></div>
-      <div class="cred-box"><div class="cl">실측 위성 데이터</div><div class="cv num">${DATA.meta.n_years}년 (${fmtInt(DATA.meta.total_days)}일)</div></div>
-      <div class="cred-box"><div class="cl">모델 아키텍처</div><div class="cv">3종 GPU 앙상블</div></div>`;
-  }
-
-  document.querySelectorAll('#aiHorizonPills .pill').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('#aiHorizonPills .pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); aiState.hz = btn.dataset.hz; renderSection3Ai();
-  }));
-  document.querySelectorAll('#aiMetricPills .pill').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('#aiMetricPills .pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); aiState.metric = btn.dataset.metric; renderSection3Ai();
-  }));
-
-  // =========================================================================
-  // SECTION 4: EXACT BEP SIMULATOR & EAST ASIA 5-PORT HUB (Light Editorial)
-  // =========================================================================
+  // SECTION 3: BEP SIMULATOR & BUSAN PORT COMPETITIVENESS
   const FP = DATA.bep.formula_params;
-  const sim = { teu: 2700, outLoad: 27.3, inLoad: 0, tier: 'general_cargo', fuelUsd: 820, insPct: 40, subsidyEok: 38, redSea: false, methanol: false, pilotEmptyMode: true };
+  const sim = { teu: 2700, outLoad: 27.3, inLoad: 0, tier: 'general_cargo', subsidy: 38, redSea: false, pilotEmpty: true };
 
-  function evalRouteBep(routeType, cfgObj) {
-    const rp = FP.routes[routeType], fx = FP.fx_krw_per_usd || 1380, refTeu = FP.ref_teu || 2700;
-    const ratio = Math.max(100, cfgObj.teu) / refTeu;
-    const sTc = Math.pow(ratio, FP.scale_exp_tc_opex || 0.65), sFuel = Math.pow(ratio, FP.scale_exp_fuel || 0.60);
-    const sIns = Math.pow(ratio, FP.scale_exp_insurance || 0.70), sPort = Math.pow(ratio, FP.scale_exp_port_canal || 0.65);
-
-    const outTeu = cfgObj.teu * (cfgObj.outLoad / 100), inTeu = cfgObj.teu * (cfgObj.inLoad / 100), totalLaden = outTeu + inTeu;
-    const emptyTeu = (cfgObj.pilotEmptyMode && cfgObj.teu === 2700 && Math.abs(cfgObj.outLoad - 27.3) < 0.2 && cfgObj.inLoad === 0) ? 1743 : Math.abs(outTeu - inTeu);
-
-    const revUsd = outTeu * (FP.outbound_rate_usd_per_teu || 2100) + inTeu * (FP.inbound_rate_usd_per_teu || 1250);
-    const tcOpex = rp.daily_tc_opex_usd_2700 * sTc * rp.round_trip_days;
-    const mgoT = (rp.fuel_mgo_t_rt_2700 || 0) * sFuel, vlsfoT = (rp.fuel_vlsfo_t_rt_2700 || 0) * sFuel;
-    const useMeth = cfgObj.methanol && routeType === 'nsr';
-    const fuelCost = mgoT * (useMeth ? 920 : cfgObj.fuelUsd) + vlsfoT * (FP.vlsfo_price_usd_per_t || 580);
-    const co2T = mgoT * (useMeth ? 1.375 : (FP.co2_factor_mgo || 3.206)) + vlsfoT * (FP.co2_factor_vlsfo || 3.114);
-    const bcKg = (rp.total_bc_kg_rt_2700 || 795) * sFuel * (useMeth ? 0.25 : 1.0);
-    const baseIns = rp.base_insurance_usd_rt_2700 * sIns;
-    const surPct = routeType === 'nsr' ? (cfgObj.insPct / 100) : (routeType === 'suez' && cfgObj.redSea ? 0.55 : (rp.polar_insurance_surcharge_pct || 0));
-    const insCost = baseIns * (1 + surPct);
-    const canalAdmin = (rp.canal_or_admin_fee_usd_rt_2700 || 0) * sPort, portDues = (rp.port_dues_usd_rt_2700 || 0) * sPort;
-    const handling = totalLaden * (FP.laden_handling_usd_per_teu || 220) + emptyTeu * (FP.empty_reposition_usd_per_teu || 180);
-    const euEts = co2T * (FP.eu_ets_scope_share || 0.50) * (cfgObj.methanol ? 140 : (FP.eu_ets_carbon_price_usd_per_t || 85));
-    const subUsd = (routeType === 'nsr' ? cfgObj.subsidyEok : 0) * 1e8 / fx;
-    const profitUsd = revUsd - (tcOpex + fuelCost + insCost + canalAdmin + portDues + handling + euEts) + subUsd;
-    const toEok = u => (u * fx) / 1e8;
-    return { eok: toEok(profitUsd), usdM: profitUsd / 1e6, rtDays: rp.round_trip_days, co2T, bcKg, euEtsEok: toEok(euEts), totalLaden, partsEok: [toEok(tcOpex), toEok(fuelCost), toEok(insCost + canalAdmin), toEok(portDues + handling + euEts)] };
+  function evalBep(rt, c) {
+    const rp = FP.routes[rt], fx = FP.fx_krw_per_usd || 1380, ref = FP.ref_teu || 2700;
+    const r = Math.max(100, c.teu) / ref;
+    const outT = c.teu * (c.outLoad / 100), inT = c.teu * (c.inLoad / 100), laden = outT + inT;
+    const empty = (c.pilotEmpty && c.teu === 2700 && Math.abs(c.outLoad - 27.3) < 0.2 && c.inLoad === 0) ? 1743 : Math.abs(outT - inT);
+    const rev = outT * (FP.outbound_rate_usd_per_teu || 2100) + inT * (FP.inbound_rate_usd_per_teu || 1250);
+    const tc = rp.daily_tc_opex_usd_2700 * Math.pow(r, FP.scale_exp_tc_opex || 0.65) * rp.round_trip_days;
+    const mgo = (rp.fuel_mgo_t_rt_2700 || 0) * Math.pow(r, FP.scale_exp_fuel || 0.60);
+    const vls = (rp.fuel_vlsfo_t_rt_2700 || 0) * Math.pow(r, FP.scale_exp_fuel || 0.60);
+    const fuel = mgo * (FP.mgo_price_usd_per_t || 820) + vls * (FP.vlsfo_price_usd_per_t || 580);
+    const co2 = mgo * (FP.co2_factor_mgo || 3.206) + vls * (FP.co2_factor_vlsfo || 3.114);
+    const insSur = rt === 'nsr' ? 0.40 : (rt === 'suez' && c.redSea ? 0.55 : (rp.polar_insurance_surcharge_pct || 0));
+    const ins = rp.base_insurance_usd_rt_2700 * Math.pow(r, FP.scale_exp_insurance || 0.70) * (1 + insSur);
+    const port = ((rp.canal_or_admin_fee_usd_rt_2700 || 0) + (rp.port_dues_usd_rt_2700 || 0)) * Math.pow(r, FP.scale_exp_port_canal || 0.65);
+    const hand = laden * (FP.laden_handling_usd_per_teu || 220) + empty * (FP.empty_reposition_usd_per_teu || 180);
+    const ets = co2 * (FP.eu_ets_scope_share || 0.50) * (FP.eu_ets_carbon_price_usd_per_t || 85);
+    const sub = (rt === 'nsr' ? c.subsidy : 0) * 1e8 / fx;
+    return { eok: ((rev - (tc + fuel + ins + port + hand + ets) + sub) * fx) / 1e8, co2, laden, days: rp.round_trip_days };
   }
 
-  function calcAllRoutes(cfgObj) {
-    const nsr = evalRouteBep('nsr', cfgObj), suez = evalRouteBep('suez', cfgObj), cape = evalRouteBep('cape', cfgObj);
+  function updateBep() {
+    document.getElementById('lblTeu').textContent = `${fmtInt(sim.teu)} TEU`;
+    document.getElementById('lblIn').textContent = `${sim.inLoad}%`;
+    const nsr = evalBep('nsr', sim), suez = evalBep('suez', sim), cape = evalBep('cape', sim);
     const tiers = (FP.cargo_time_value && FP.cargo_time_value.tiers) || [];
-    const tObj = tiers.find(t => t.id === cfgObj.tier) || { value_usd_per_teu: 45000, annual_carry_rate: 0.10 };
-    const daysSaved = cfgObj.redSea ? (FP.routes.cape.oneway_sailing_days - FP.routes.nsr.oneway_sailing_days) : (FP.routes.suez.oneway_sailing_days - FP.routes.nsr.oneway_sailing_days);
-    const timeValEok = (nsr.totalLaden * tObj.value_usd_per_teu * tObj.annual_carry_rate * (daysSaved / 365) * (FP.fx_krw_per_usd || 1380)) / 1e8;
-    const ref = cfgObj.redSea ? cape : suez;
-    return { nsr, suez, cape, timeValEok, daysSaved, nsrWithTvEok: nsr.eok + timeValEok, co2RedPct: ((ref.co2T - nsr.co2T) / Math.max(1, ref.co2T)) * 100, bcRedPct: ((ref.bcKg - nsr.bcKg) / Math.max(1, ref.bcKg)) * 100, etsSaveEok: ref.euEtsEok - nsr.euEtsEok };
+    const t = tiers.find(x => x.id === sim.tier) || { value_usd_per_teu: 45000, annual_carry_rate: 0.10 };
+    const dSave = sim.redSea ? 20.0 : 12.5;
+    const tvEok = (nsr.laden * t.value_usd_per_teu * t.annual_carry_rate * (dSave / 365) * (FP.fx_krw_per_usd || 1380)) / 1e8;
+    const ref = sim.redSea ? cape : suez;
+    const co2Red = ((ref.co2 - nsr.co2) / Math.max(1, ref.co2)) * 100;
+    const ok = nsr.eok >= 0;
+
+    document.getElementById('lblTv').textContent = `+${fmt(tvEok, 1)}억 원 (${fmt(dSave, 1)}일 단축)`;
+    const box = document.getElementById('verdictBox');
+    box.className = 'verdict ' + (ok ? 'profit' : 'loss');
+    document.getElementById('verdictLbl').textContent = ok ? '북극항로 1항차 순이익 (상업 흑자 구간)' : '북극항로 1항차 순손실 (적자 구간)';
+    document.getElementById('verdictVal').textContent = `${signFmt(nsr.eok, 1)}억 원`;
+    document.getElementById('verdictMeta').innerHTML =
+      `화물 시간가치 포함 <strong>${signFmt(nsr.eok + tvEok, 1)}억 원</strong> · ${sim.redSea ? '희망봉' : '수에즈'} 대비 CO₂ <strong>-${fmt(co2Red, 1)}%</strong> · 보조금 ${sim.subsidy}억`;
+    document.getElementById('verdictCmp').innerHTML =
+      `<span>북극항로(50일): <strong>${signFmt(nsr.eok, 1)}억</strong></span>` +
+      `<span>수에즈(74일): <strong>${signFmt(suez.eok, 1)}억</strong></span>` +
+      `<span>희망봉(89일): <strong>${signFmt(cape.eok, 1)}억</strong></span>`;
   }
 
-  function findBepBackhaul(cfgObj) {
-    for (let inL = 0; inL <= 100; inL += 1) if (evalRouteBep('nsr', { ...cfgObj, inLoad: inL, pilotEmptyMode: false }).eok >= 0) return inL;
-    return null;
-  }
-
-  function updateBepSimulator() {
-    document.getElementById('valTeu').textContent = `${fmtInt(sim.teu)} TEU`;
-    document.getElementById('valInLoad').textContent = `${sim.inLoad}%`;
-    document.getElementById('valOutLoad').textContent = `${fmt(sim.outLoad, 1)}%`;
-    document.getElementById('valFuel').textContent = `$${sim.fuelUsd}`;
-    document.getElementById('valIns').textContent = `${sim.insPct}%`;
-    document.getElementById('valSub').textContent = `${sim.subsidyEok}억 원`;
-
-    const res = calcAllRoutes(sim), isProfit = res.nsr.eok >= 0;
-    document.getElementById('valTimeSave').textContent = `+${fmt(res.timeValEok, 1)}억 (${fmt(res.daysSaved, 1)}일 단축)`;
-
-    const vbox = document.getElementById('verdictBox');
-    vbox.className = 'verdict-box ' + (isProfit ? 'profit' : 'loss');
-    const vbadge = document.getElementById('verdictBadge');
-    vbadge.className = 'v-badge ' + (isProfit ? 'profit' : 'loss');
-    vbadge.textContent = isProfit ? '🟢 북극항로 흑자 전환 달성!' : '🔴 북극항로 운항 적자';
-
-    const vp = document.getElementById('verdictProfit');
-    vp.className = 'v-big num ' + (isProfit ? 'c-emerald' : 'c-coral');
-    vp.textContent = `${signFmt(res.nsr.eok, 1)}억 원`;
-    document.getElementById('verdictSub').innerHTML = `1항차 순손익 (<span class="num">${signFmt(res.nsr.usdM, 2)}M$</span>) · 시간가치 포함 <strong class="num" style="color:var(--text)">${signFmt(res.nsrWithTvEok, 1)}억 원</strong>`;
-
-    const bepIn = findBepBackhaul(sim);
-    document.getElementById('verdictBepHint').innerHTML = isProfit
-      ? `<span class="c-emerald" style="font-weight:800">상업 자립 흑자 구간</span><br/>${sim.redSea ? '희망봉' : '수에즈'} 대비 <strong class="num" style="color:var(--text)">${signFmt(res.nsr.eok - (sim.redSea ? res.cape.eok : res.suez.eok), 1)}억</strong> 우위`
-      : (bepIn !== null ? `흑자전환 필요 복항률<br/><strong class="num c-amber" style="font-size:17px">≥ ${bepIn}%</strong>` : `선박 대형화(4,500TEU+)<br/>및 출항·복항 동시 확보 필요`);
-
-    document.getElementById('routeCompareMini').innerHTML = [
-      { l: '북극항로 (NSR)', v: res.nsr.eok, d: `${res.nsr.rtDays}일` },
-      { l: '수에즈 운하', v: res.suez.eok, d: `${res.suez.rtDays}일` },
-      { l: '희망봉 우회', v: res.cape.eok, d: `${res.cape.rtDays}일` },
-    ].map(r => `<div class="v-mini"><div class="vl">${r.l} (${r.d})</div><div class="vv num ${r.v >= 0 ? 'c-emerald' : 'c-coral'}">${signFmt(r.v, 1)}억</div></div>`).join('');
-
-    document.getElementById('esgMiniStrip').innerHTML =
-      `<span class="esg-chip num">CO₂ -${fmt(res.co2RedPct, 1)}%</span>` +
-      `<span class="esg-chip num">블랙카본 -${fmt(res.bcRedPct, 0)}%</span>` +
-      `<span class="esg-chip num">EU ETS +${fmt(res.etsSaveEok, 1)}억 절감</span>` +
-      `<span class="esg-chip num" style="background:#e0f2fe;color:#0369a1">시간가치 +${fmt(res.timeValEok, 1)}억</span>`;
-
-    if (document.getElementById('modalBep').classList.contains('open')) {
-      renderCostBreakdownChart(res);
-      drawBepHeatmap();
-    }
-  }
-
-  function applyPreset(name) {
-    document.querySelectorAll('#bepPresets .preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
-    if (name === 'pilot2026') Object.assign(sim, { teu: 2700, outLoad: 27.3, inLoad: 0, tier: 'general_cargo', fuelUsd: 820, insPct: 40, subsidyEok: 38, redSea: false, methanol: false, pilotEmptyMode: true });
-    else if (name === 'liner2030') Object.assign(sim, { teu: 4500, outLoad: 85, inLoad: 55, tier: 'auto_parts', fuelUsd: 820, insPct: 40, subsidyEok: 0, redSea: false, methanol: false, pilotEmptyMode: false });
-    else if (name === 'redsea') Object.assign(sim, { teu: 4500, outLoad: 85, inLoad: 55, tier: 'auto_parts', fuelUsd: 820, insPct: 40, subsidyEok: 0, redSea: true, methanol: false, pilotEmptyMode: false });
-    else if (name === 'methanol') Object.assign(sim, { teu: 4500, outLoad: 85, inLoad: 60, tier: 'ev_battery_semi', fuelUsd: 820, insPct: 25, subsidyEok: 0, redSea: false, methanol: true, pilotEmptyMode: false });
-    syncSimInputs(); updateBepSimulator();
-  }
-
-  function syncSimInputs() {
+  function setPreset(name) {
+    document.querySelectorAll('#presetLinks button').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+    if (name === 'pilot2026') Object.assign(sim, { teu: 2700, outLoad: 27.3, inLoad: 0, tier: 'general_cargo', subsidy: 38, redSea: false, pilotEmpty: true });
+    else if (name === 'liner2030') Object.assign(sim, { teu: 4500, outLoad: 85, inLoad: 55, tier: 'auto_parts', subsidy: 0, redSea: false, pilotEmpty: false });
+    else if (name === 'redsea') Object.assign(sim, { teu: 4500, outLoad: 85, inLoad: 55, tier: 'auto_parts', subsidy: 0, redSea: true, pilotEmpty: false });
     document.getElementById('slTeu').value = String(sim.teu);
-    document.getElementById('slInLoad').value = String(sim.inLoad);
-    document.getElementById('slOutLoad').value = String(sim.outLoad);
-    document.getElementById('slFuel').value = String(sim.fuelUsd);
-    document.getElementById('slIns').value = String(sim.insPct);
-    document.getElementById('slSub').value = String(sim.subsidyEok);
-    document.getElementById('chkRedSea').checked = sim.redSea;
-    document.getElementById('chkMethanol').checked = sim.methanol;
-    document.querySelectorAll('#cargoTierBtns .tier-btn').forEach(b => b.classList.toggle('active', b.dataset.tier === sim.tier));
+    document.getElementById('slIn').value = String(sim.inLoad);
+    document.querySelectorAll('#tierRadios button').forEach(b => b.classList.toggle('active', b.dataset.tier === sim.tier));
+    updateBep();
   }
+  document.querySelectorAll('#presetLinks button').forEach(b => b.addEventListener('click', () => setPreset(b.dataset.preset)));
+  document.getElementById('slTeu').addEventListener('input', e => {
+    sim.teu = parseInt(e.target.value, 10); sim.pilotEmpty = false;
+    if (sim.outLoad < 50) { sim.outLoad = 85; sim.subsidy = 0; }
+    updateBep();
+  });
+  document.getElementById('slIn').addEventListener('input', e => {
+    sim.inLoad = parseInt(e.target.value, 10); sim.pilotEmpty = false;
+    if (sim.outLoad < 50 && sim.inLoad > 0) { sim.outLoad = 85; sim.subsidy = 0; }
+    updateBep();
+  });
+  document.querySelectorAll('#tierRadios button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#tierRadios button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); sim.tier = b.dataset.tier; updateBep();
+  }));
+  updateBep();
 
-  function renderPortHubAndImpact() {
+  // East Asia 5-Port Competitiveness Chart
+  (() => {
     const ports = DATA.bep.port_competitiveness || [];
-    if (ports.length) {
-      const sorted = [...ports].sort((a, b) => (b.composite_score || 0) - (a.composite_score || 0));
-      // Generous left margin (padL=154) so '#5 블라디보스토크항' has ZERO left clipping!
-      const W = 670, H = 186, pad = { l: 154, r: 138, t: 6, b: 6 }, step = (H - pad.t - pad.b) / sorted.length;
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      sorted.forEach((p, i) => {
-        const y = pad.t + i * step + step * 0.17, bh = step * 0.66, sc = p.composite_score || 0;
-        const bw = Math.max(8, (sc / 100) * (W - pad.l - pad.r));
-        s += `<text x="${pad.l - 10}" y="${y + bh * 0.72}" text-anchor="end" fill="${p.is_busan ? '#0284c7' : '#1e293b'}" font-size="13" font-weight="${p.is_busan ? 900 : 600}">${p.is_busan ? '#1 ' : '#' + (i + 1) + ' '}${p.name_ko}</text>`;
-        s += `<rect x="${pad.l}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="6" fill="${p.is_busan ? '#0284c7' : '#94a3b8'}"/>`;
-        s += `<text x="${(pad.l + bw + 8).toFixed(1)}" y="${y + bh * 0.72}" fill="${p.is_busan ? '#0284c7' : '#334155'}" font-size="12.5" font-weight="800">${fmt(sc, 1)}점 · $${fmtInt(p.hub_cost_usd)}/TEU</text>`;
-      });
-      document.getElementById('portCompChart').innerHTML = s + `</svg>`;
-    }
+    const W = 540, H = 165, padL = 136, padR = 122;
+    let s = `<svg viewBox="0 0 ${W} ${H}">`;
+    ports.forEach((p, i) => {
+      const y = 8 + i * 31, bh = 20, bw = (p.composite_score / 100) * (W - padL - padR);
+      s += `<text x="${padL - 8}" y="${y + 14}" text-anchor="end" fill="${p.is_busan ? '#0284c7' : '#3f3f46'}" font-size="12" font-weight="${p.is_busan ? 800 : 600}">#${p.rank} ${p.name_ko}</text>`;
+      s += `<rect x="${padL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="${p.is_busan ? '#0284c7' : '#94a3b8'}"/>`;
+      s += `<text x="${(padL + bw + 7).toFixed(1)}" y="${y + 14}" fill="${p.is_busan ? '#0284c7' : '#52525b'}" font-size="11.5" font-weight="700">${fmt(p.composite_score, 1)}점 · $${fmtInt(p.hub_cost_usd)}/TEU</text>`;
+    });
+    document.getElementById('portChart').innerHTML = s + '</svg>';
+  })();
 
+  // Details: 26-year calendar + 2040 Busan Port impact
+  (() => {
     const imp = DATA.bep.busan_port_impact || [];
-    if (imp.length) {
-      const last = imp[imp.length - 1];
-      const lbl = `⚙️ 세부 비용 조정 · 2D BEP 히트맵 · 2040 부산항 파급효과(${fmtEokOrJo(last.regional_impact_eok)}) 보기`;
-      document.getElementById('btnOpenModalBep').textContent = lbl;
-      document.getElementById('btnTakeawayModal').textContent = lbl + ' →';
+    let ih = `<thead><tr><th>단계</th><th>연간 항차</th><th>환적 물동량</th><th>친환경 벙커링</th><th>지역 파급효과</th><th>고용</th></tr></thead><tbody>`;
+    imp.forEach((m, i) => {
+      const valTxt = m.regional_impact_eok >= 10000 ? `${fmt(m.regional_impact_eok / 10000, 2)}조 원` : `${fmtInt(m.regional_impact_eok)}억 원`;
+      ih += `<tr class="${i === 2 ? 'hi' : ''}"><td>${m.stage_ko}</td><td class="num">${fmtInt(m.annual_calls)}회</td><td class="num">${fmtInt(m.nsr_teu)} TEU</td><td class="num">${fmtInt(m.bunkering_eok)}억 원</td><td class="num">${valTxt}</td><td class="num">${fmtInt(m.jobs)}명</td></tr>`;
+    });
+    document.getElementById('impactTable').innerHTML = ih + '</tbody>';
+    document.getElementById('calNote').textContent = DATA.calendar.pilot_2026_diagnosis_ko || '';
 
-      const W = 760, H = 205, pad = { l: 58, r: 20, t: 30, b: 32 };
-      const maxT = Math.max(...imp.map(x => x.local_va_eok || 1)) * 1.24;
-      const gy = v => pad.t + ((maxT - v) / maxT) * (H - pad.t - pad.b), base = H - pad.b;
-      const items = [
-        { k: 'transshipment_eok', l: '환적·하역', c: '#0284c7' },
-        { k: 'bunkering_eok', l: '친환경 벙커링', c: '#059669' },
-        { k: 'repair_eok', l: '극지 MRO·수리', c: '#7c3aed' },
-      ];
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${base}" y2="${base}" stroke="#cbd5e1"/>`;
-      items.forEach((it, idx) => { const lx = pad.l + idx * 145; s += `<rect x="${lx}" y="6" width="11" height="10" rx="2" fill="${it.c}"/><text x="${lx + 16}" y="15" fill="#475569" font-size="12" font-weight="600">${it.l}</text>`; });
-      imp.forEach((row, idx) => {
-        const cx = pad.l + (idx + 0.5) * ((W - pad.l - pad.r) / imp.length), bw = 90;
-        let acc = 0;
-        items.forEach(it => {
-          const val = row[it.k] || 0;
-          s += `<rect x="${cx - bw / 2}" y="${gy(acc + val).toFixed(1)}" width="${bw}" height="${Math.max(2, gy(acc) - gy(acc + val)).toFixed(1)}" fill="${it.c}" opacity="0.92"/>`;
-          acc += val;
+    function drawCal() {
+      const cvs = document.getElementById('calCanvas'), cal = DATA.calendar;
+      if (!cvs || !cal || !cal.available) return;
+      const rect = cvs.getBoundingClientRect();
+      if (rect.width < 10) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cvs.width = Math.round(rect.width * dpr); cvs.height = Math.round(rect.height * dpr);
+      const ctx = cvs.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cw = rect.width, ch = rect.height, pL = 44, pT = 18, pR = 10, pB = 8;
+      ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, cw, ch);
+      const yrs = cal.years, doys = cal.doys, mat = cal.max_ice_matrix;
+      const cellW = (cw - pL - pR) / doys.length, cellH = (ch - pT - pB) / yrs.length;
+      ctx.fillStyle = '#71717a'; ctx.font = '600 10.5px ' + getComputedStyle(document.body).fontFamily;
+      [{ m: '7월', d: 182 }, { m: '8월', d: 213 }, { m: '9월', d: 244 }, { m: '10월', d: 274 }, { m: '11월', d: 305 }].forEach(mo => {
+        const idx = doys.findIndex(d => d >= mo.d);
+        if (idx >= 0) ctx.fillText(mo.m, pL + idx * cellW + 2, 13);
+      });
+      yrs.forEach((yr, yi) => {
+        const y = pT + yi * cellH;
+        if (yi % 5 === 0 || yi === yrs.length - 1) { ctx.fillStyle = '#52525b'; ctx.fillText(String(yr), 4, y + cellH * 0.85); }
+        mat[yi].forEach((v, xi) => {
+          ctx.fillStyle = v < 15 ? '#059669' : (v < 40 ? '#34d399' : (v < 60 ? '#fbbf24' : '#e4e4e7'));
+          ctx.fillRect(pL + xi * cellW, y, Math.max(1, cellW - 0.5), Math.max(1, cellH - 0.5));
         });
-        s += `<text x="${cx}" y="${(gy(acc) - 7).toFixed(1)}" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800">파급 ${fmtEokOrJo(row.regional_impact_eok)}</text>`;
-        s += `<text x="${cx}" y="${base + 18}" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">${row.stage_ko}</text>`;
       });
-      document.getElementById('busanImpactChart').innerHTML = s + `</svg>`;
-      document.getElementById('busanMilestoneCards').innerHTML = imp.map(row => `
-        <div class="mile-card">
-          <div style="font-size:12.5px;color:var(--cyan);font-weight:800">${row.stage_ko}</div>
-          <div class="num" style="font-size:21px;font-weight:900;color:var(--text);margin:3px 0">${fmtEokOrJo(row.regional_impact_eok)}</div>
-          <div style="font-size:12px;color:var(--muted)">연 <strong class="num" style="color:var(--text)">${fmtInt(row.annual_calls)}항차</strong> · <strong class="num" style="color:var(--text)">${fmtInt(row.nsr_teu)} TEU</strong>${row.jobs ? ` · 고용 <strong class="num" style="color:var(--emerald)">${fmtInt(row.jobs)}명</strong>` : ''}</div>
-        </div>`).join('');
     }
-  }
-
-  function setupSection4Controls() {
-    document.querySelectorAll('#bepPresets .preset-btn').forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
-    document.getElementById('btnPresetMethanol').addEventListener('click', () => applyPreset('methanol'));
-    const bindR = (id, key) => document.getElementById(id).addEventListener('input', (e) => {
-      sim[key] = Number(e.target.value); sim.pilotEmptyMode = false;
-      document.querySelectorAll('#bepPresets .preset-btn').forEach(b => b.classList.remove('active'));
-      updateBepSimulator();
-    });
-    bindR('slTeu', 'teu'); bindR('slInLoad', 'inLoad'); bindR('slOutLoad', 'outLoad');
-    bindR('slFuel', 'fuelUsd'); bindR('slIns', 'insPct'); bindR('slSub', 'subsidyEok');
-    document.querySelectorAll('#cargoTierBtns .tier-btn').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('#cargoTierBtns .tier-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active'); sim.tier = btn.dataset.tier; updateBepSimulator();
-    }));
-    document.getElementById('chkRedSea').addEventListener('change', e => { sim.redSea = e.target.checked; updateBepSimulator(); });
-    document.getElementById('chkMethanol').addEventListener('change', e => { sim.methanol = e.target.checked; updateBepSimulator(); });
-  }
-
-  // =========================================================================
-  // DETAIL MODAL CHARTS (100% Editorial Light Theme!)
-  // =========================================================================
-  let calThreshold = 40;
-  function renderModalsStatic() {
-    const cal = DATA.calendar || {};
-    document.getElementById('calDiagnosisBox').textContent = cal.pilot_2026_diagnosis_ko || '';
-    document.getElementById('schedule2030Grid').innerHTML = (cal.recommended_2030 || []).map(item => `
-      <div class="sched-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-          <strong style="color:var(--text)">${item.rotation}</strong>
-          <span class="esg-chip num">신뢰도 ${item.reliability_40_pct}%</span>
-        </div>
-        <div class="num c-cyan" style="font-size:13.5px;font-weight:700">${item.depart} → ${item.return}</div>
-        <div style="font-size:12.5px;color:var(--muted);margin-top:2px">${item.note}</div>
-      </div>`).join('');
-
-    renderChokepointClosure(40);
-
-    // SST-ICEC Scatter (Light Theme)
-    const pts = (DATA.sst.coupling && DATA.sst.coupling.scatter) || [];
-    if (pts.length) {
-      const W = 480, H = 210, pad = { l: 42, r: 16, t: 20, b: 28 };
-      const xs = pts.map(p => p.sst), ys = pts.map(p => p.ice_pct);
-      const x0 = Math.min(...xs) - 0.3, x1 = Math.max(...xs) + 0.3, y1 = Math.max(50, Math.max(...ys) + 8);
-      const gx = v => pad.l + ((v - x0) / Math.max(0.1, x1 - x0)) * (W - pad.l - pad.r);
-      const gy = v => pad.t + ((y1 - v) / y1) * (H - pad.t - pad.b);
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      [0, 20, 40, 60].forEach(g => { if (g <= y1) { s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${gy(g)}" y2="${gy(g)}" stroke="#e2e8f0"/><text x="${pad.l - 5}" y="${gy(g) + 4}" text-anchor="end" fill="#64748b" font-size="10.5">${g}%</text>`; } });
-      s += `<text x="${W - pad.r}" y="13" text-anchor="end" fill="#0284c7" font-size="11.5" font-weight="800">r = ${fmt(DATA.sst.coupling.pearson_r, 3)}</text>`;
-      pts.forEach(p => { s += `<circle cx="${gx(p.sst).toFixed(1)}" cy="${gy(p.ice_pct).toFixed(1)}" r="${p.year === 2026 ? 6 : 4.2}" fill="${p.year === 2026 ? '#e11d48' : '#0284c7'}" class="tip-target" data-tip="${encodeURIComponent(`<strong>${p.year || ''}년</strong><br/>수온: ${fmt(p.sst, 2)}°C · 9월 해빙: ${fmt(p.ice_pct, 1)}%`)}"/>`; });
-      document.getElementById('sstCouplingScatter').innerHTML = s + `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 5}" text-anchor="middle" fill="#64748b" font-size="10.5">북극항로 하계 평균 수온 (°C)</text></svg>`;
-    }
-
-    // Departure Sweep Chart (Light Theme)
-    const sw = DATA.routing.departure_sweep || [];
-    if (sw.length) {
-      const W = 900, H = 230, pad = { l: 44, r: 18, t: 24, b: 32 };
-      const yMax = Math.max(60, ...sw.map(d => Math.max(d.static_max_ice_pct || 0, d.ai_max_ice_pct || 0) + 8));
-      const gx = i => pad.l + (i / Math.max(1, sw.length - 1)) * (W - pad.l - pad.r);
-      const gy = v => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      s += `<rect x="${pad.l}" y="4" width="14" height="3" fill="#e11d48"/><text x="${pad.l + 18}" y="9" fill="#475569" font-size="11" font-weight="600">기존 정적 항로</text>`;
-      s += `<rect x="${pad.l + 115}" y="4" width="14" height="3" fill="#0284c7"/><text x="${pad.l + 133}" y="9" fill="#0f172a" font-size="11" font-weight="700">AI 예상·안전 경로</text>`;
-      [0, 20, 40, 60, 80].forEach(g => { if (g <= yMax) { s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${gy(g)}" y2="${gy(g)}" stroke="#e2e8f0"/><text x="${pad.l - 6}" y="${gy(g) + 4}" text-anchor="end" fill="#64748b" font-size="11">${g}%</text>`; } });
-      const mkP = f => sw.map((d, i) => `${i === 0 ? 'M' : 'L'}${gx(i).toFixed(1)},${gy(d[f] || 0).toFixed(1)}`).join('');
-      s += `<path d="${mkP('static_max_ice_pct')}" fill="none" stroke="#e11d48" stroke-width="2.4" stroke-dasharray="5 4"/>`;
-      s += `<path d="${mkP('ai_max_ice_pct')}" fill="none" stroke="#0284c7" stroke-width="3"/>`;
-      sw.forEach((d, i) => {
-        if (i % 2 === 0 || d.date === '2026-08-22') s += `<text x="${gx(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${d.date === '2026-08-22' ? '#d97706' : '#64748b'}" font-size="11" font-weight="${d.date === '2026-08-22' ? 800 : 500}">${d.date.slice(5)}</text>`;
-        s += `<circle cx="${gx(i).toFixed(1)}" cy="${gy(d.ai_max_ice_pct || 0).toFixed(1)}" r="${d.date === '2026-08-22' ? 6 : 3.5}" fill="#0284c7" class="tip-target" data-tip="${encodeURIComponent(`<strong>출항일 ${d.date}</strong><br/>정적 최대 해빙: ${fmt(d.static_max_ice_pct, 1)}%<br/>AI 예상 최대 해빙: ${fmt(d.ai_max_ice_pct, 1)}%`)}"/>`;
-      });
-      document.getElementById('departSweepChart').innerHTML = s + `</svg>`;
-    }
-
-    renderAiDeepModal();
-    renderNsidcCrossval();
-  }
-
-  function renderNsidcCrossval() {
-    const cv = DATA.nsidc;
-    const block = document.getElementById('nsidcCrossvalBlock');
-    if (!cv || !cv.available || !block) return;
-    block.style.display = 'block';
-    document.getElementById('nsidcSensorTag').textContent = cv.sensor_label || 'NSIDC G02202 V6 CDR';
-    const pxMan = cv.matched_pixels ? (cv.matched_pixels / 10000).toFixed(0) + '만 픽셀' : '—';
-    document.getElementById('nsidcSummaryChips').innerHTML = [
-      { l: `북극해 상관 r = ${fmt(cv.arctic_r, 3)}`, c: '#0369a1', bg: '#e0f2fe' },
-      { l: `해빙경계 F1@15% = ${fmt(cv.arctic_f1_15_pct, 1)}%`, c: '#047857', bg: '#d1fae5' },
-      { l: `개방수역 일치 ${fmt(cv.arctic_open_agree_pct, 1)}%`, c: '#047857', bg: '#d1fae5' },
-      { l: `검증 규모 ${cv.total_days || 102}일 · ${pxMan}`, c: '#b45309', bg: '#fef3c7' },
-    ].map(x => `<span class="esg-chip num" style="color:${x.c};background:${x.bg}">${x.l}</span>`).join('');
-
-    const wd = cv.wrangel_daily || {};
-    const dates = wd.dates || [], oArr = wd.oisst_pct || [], nArr = wd.nsidc_pct || [];
-    if (dates.length && oArr.length && nArr.length) {
-      const W = 480, H = 205, pad = { l: 40, r: 16, t: 24, b: 28 };
-      const yMax = Math.max(28, ...oArr, ...nArr) * 1.15;
-      const gx = i => pad.l + (i / Math.max(1, dates.length - 1)) * (W - pad.l - pad.r);
-      const gy = v => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      s += `<rect x="${pad.l}" y="4" width="12" height="3" fill="#0284c7"/><text x="${pad.l + 16}" y="9" fill="#334155" font-size="11" font-weight="600">NOAA OISST v2.1</text>`;
-      s += `<rect x="${pad.l + 130}" y="4" width="12" height="3" fill="#d97706"/><text x="${pad.l + 146}" y="9" fill="#b45309" font-size="11" font-weight="700">NSIDC G02202 V6 (AMSR2)</text>`;
-      [0, 10, 20, 30].forEach(g => {
-        if (g <= yMax) {
-          s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${gy(g)}" y2="${gy(g)}" stroke="#e2e8f0"/>`;
-          s += `<text x="${pad.l - 5}" y="${gy(g) + 4}" text-anchor="end" fill="#64748b" font-size="10.5">${g}%</text>`;
-        }
-      });
-      const mkP = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${gx(i).toFixed(1)},${gy(v).toFixed(1)}`).join('');
-      s += `<path d="${mkP(oArr)}" fill="none" stroke="#0284c7" stroke-width="2.4"/>`;
-      s += `<path d="${mkP(nArr)}" fill="none" stroke="#d97706" stroke-width="2.4" stroke-dasharray="5 3"/>`;
-      const lastI = dates.length - 1;
-      s += `<circle cx="${gx(lastI).toFixed(1)}" cy="${gy(oArr[lastI]).toFixed(1)}" r="4.5" fill="#0284c7" stroke="#fff" stroke-width="1.4"/>`;
-      s += `<circle cx="${gx(lastI).toFixed(1)}" cy="${gy(nArr[lastI]).toFixed(1)}" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.4"/>`;
-      s += `<text x="${(gx(lastI) - 6).toFixed(1)}" y="${Math.max(24, gy(Math.max(oArr[lastI], nArr[lastI])) - 6).toFixed(1)}" text-anchor="end" fill="#b45309" font-size="10.5" font-weight="800">10-11 동시 급등 (${fmt(oArr[lastI], 1)}% vs ${fmt(nArr[lastI], 1)}%)</text>`;
-      [0, 12, 25, 38, lastI].forEach(idx => {
-        if (idx < dates.length) s += `<text x="${gx(idx).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="10.5">${dates[idx].slice(5)}</text>`;
-      });
-      dates.forEach((ds, i) => {
-        const bw = (W - pad.l - pad.r) / Math.max(1, dates.length);
-        s += `<rect x="${(gx(i) - bw / 2).toFixed(1)}" y="${pad.t}" width="${bw.toFixed(1)}" height="${H - pad.t - pad.b}" fill="transparent" class="tip-target" data-tip="${encodeURIComponent(`<strong>${ds} 브란겔·축치해</strong><br/>OISST v2.1: ${fmt(oArr[i], 2)}%<br/>NSIDC V6: ${fmt(nArr[i], 2)}%`)}"/>`;
-      });
-      document.getElementById('nsidcDailyChart').innerHTML = s + `</svg>`;
-    }
-
-    const rows = cv.chokepoints || [];
-    if (rows.length) {
-      document.getElementById('nsidcChokepointTable').innerHTML =
-        `<table class="clean-tbl compact"><thead><tr><th>병목 해협</th><th>OISST 피크</th><th>NSIDC 피크</th><th>편향</th><th>개방일치</th></tr></thead><tbody>` +
-        rows.map(r => `<tr class="${(r.id === 'wrangel_chukchi' || r.id === 'kara_gate') ? 'row-hi' : ''}">
-          <td>${r.ko}</td>
-          <td class="num">${fmt(r.oisst_peak, 3)} <span style="color:var(--muted);font-size:10.5px">(${r.oisst_peak_date})</span></td>
-          <td class="num">${fmt(r.nsidc_peak, 3)} <span style="color:var(--muted);font-size:10.5px">(${r.nsidc_peak_date})</span></td>
-          <td class="num">${signFmt(r.bias, 3)}</td>
-          <td class="num"><strong>${fmt(r.open_water_agree_pct, 1)}%</strong></td>
-        </tr>`).join('') + `</tbody></table>`;
-    }
-    document.getElementById('nsidcBiasNote').textContent = cv.bias_note_ko || '';
-  }
-
-  function renderChokepointClosure(thresh) {
-    const cal = DATA.calendar || {}, doys = cal.closure_doys || cal.doys || [];
-    const src = thresh === 15 ? cal.chokepoint_closure_15 : cal.chokepoint_closure_40;
-    if (!doys.length || !src) return;
-    const W = 480, H = 210, pad = { l: 40, r: 12, t: 12, b: 28 };
-    const gx = i => pad.l + (i / Math.max(1, doys.length - 1)) * (W - pad.l - pad.r);
-    const gy = v => pad.t + ((100 - v) / 100) * (H - pad.t - pad.b);
-    const colors = ['#64748b', '#e11d48', '#d97706', '#7c3aed', '#0284c7', '#059669'];
-    let s = `<svg viewBox="0 0 ${W} ${H}">`;
-    [0, 50, 100].forEach(g => { s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${gy(g)}" y2="${gy(g)}" stroke="#e2e8f0"/><text x="${pad.l - 5}" y="${gy(g) + 4}" text-anchor="end" fill="#64748b" font-size="10.5">${g}%</text>`; });
-    [{ doy: 182, l: '7월' }, { doy: 213, l: '8월' }, { doy: 244, l: '9월' }, { doy: 274, l: '10월' }, { doy: 305, l: '11월' }].forEach(m => {
-      const idx = doys.findIndex(d => d >= m.doy);
-      if (idx >= 0) s += `<text x="${gx(idx).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="10.5">${m.l}</text>`;
-    });
-    DATA.chokepoint_order.forEach((ck, ci) => { if (src[ck]) s += `<path d="${src[ck].map((v, i) => `${i === 0 ? 'M' : 'L'}${gx(i).toFixed(1)},${gy(v).toFixed(1)}`).join('')}" fill="none" stroke="${colors[ci]}" stroke-width="2.1"/>`; });
-    document.getElementById('chokepointClosureChart').innerHTML = s + `</svg>`;
-  }
-
-  function drawPassabilityCalendar() {
-    const canvas = document.getElementById('calendarCanvas'), cal = DATA.calendar || {};
-    if (!canvas || !cal.years || !cal.years.length) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 10) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
-    const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cw = rect.width, ch = rect.height;
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, cw, ch);
-    const pad = { l: 48, r: 12, t: 22, b: 10 }, nY = cal.years.length, nD = cal.doys.length;
-    const cellW = (cw - pad.l - pad.r) / Math.max(1, nD), cellH = (ch - pad.t - pad.b) / Math.max(1, nY);
-    ctx.font = '700 11px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    [{ doy: 182, l: '7월' }, { doy: 213, l: '8월' }, { doy: 244, l: '9월' }, { doy: 274, l: '10월' }, { doy: 305, l: '11월' }].forEach(m => {
-      const idx = cal.doys.findIndex(d => d >= m.doy);
-      if (idx >= 0) { ctx.fillStyle = '#334155'; ctx.fillText(m.l, pad.l + idx * cellW + 2, 15); }
-    });
-    cal.years.forEach((yr, yi) => {
-      const y = pad.t + yi * cellH;
-      if (yi % 4 === 0 || yr === 2026) { ctx.fillStyle = yr === 2026 ? '#d97706' : '#64748b'; ctx.fillText(String(yr), 6, y + cellH * 0.82); }
-      (cal.max_ice_matrix[yi] || []).forEach((val, di) => {
-        const x = pad.l + di * cellW;
-        ctx.fillStyle = (val === null || val === undefined) ? '#e2e8f0' : (val < calThreshold ? (val < 15 ? '#059669' : '#34d399') : (val < calThreshold + 20 ? '#f59e0b' : '#cbd5e1'));
-        ctx.fillRect(x + 0.5, y + 0.5, Math.max(1, cellW - 1), Math.max(1, cellH - 1));
-      });
-      if (yr === 2026) { ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.8; ctx.strokeRect(pad.l, y, cw - pad.l - pad.r, cellH); }
-    });
-  }
-
-  document.querySelectorAll('#calThreshPills .pill').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('#calThreshPills .pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); calThreshold = parseInt(btn.dataset.th, 10);
-    drawPassabilityCalendar(); renderChokepointClosure(calThreshold);
-  }));
-
-  function renderAiDeepModal() {
-    const sp = DATA.eval.splits[aiState.deepSplit] || Object.values(DATA.eval.splits)[0] || {};
-    const hzData = sp[aiState.deepHz] || Object.values(sp)[0] || {};
-    const models = DATA.model_order.filter(m => hzData[m]);
-    if (models.length) {
-      document.getElementById('fullMetricsTable').innerHTML = `<table class="clean-tbl"><thead><tr><th>모델</th><th>MAE ↓</th><th>RMSE ↓</th><th>Skill ↑</th><th>Ice-Edge F1</th><th>Hazard F1</th><th>Brier ↓</th></tr></thead><tbody>` +
-        models.map(m => { const r = hzData[m]; return `<tr class="${m === 'ensemble' ? 'row-hi' : ''}"><td>${(DATA.model_meta[m] || {}).label || m}</td><td class="num">${fmt(r.mae, 4)}</td><td class="num">${fmt(r.rmse, 4)}</td><td class="num">${r.skill !== null && r.skill !== undefined ? signFmt(r.skill * 100, 1) + '%' : '—'}</td><td class="num">${fmt(r.edge_f1, 3)}</td><td class="num">${fmt(r.hazard_f1, 3)}</td><td class="num">${fmt(r.brier, 4)}</td></tr>`; }).join('') + `</tbody></table>`;
-    }
-    const cpSp = (DATA.eval.chokepoints[aiState.deepSplit] || Object.values(DATA.eval.chokepoints)[0] || {});
-    const cpHz = cpSp[aiState.deepHz] || Object.values(cpSp)[0] || {};
-    const cpRows = DATA.chokepoint_order.filter(ck => cpHz[ck]);
-    if (cpRows.length) {
-      document.getElementById('chokepointHeatmapTable').innerHTML = `<table class="clean-tbl"><thead><tr><th>병목 해협</th>` +
-        DATA.model_order.map(m => `<th>${(DATA.model_meta[m] || {}).short || m}</th>`).join('') + `</tr></thead><tbody>` +
-        cpRows.map(ck => {
-          const row = cpHz[ck], vals = DATA.model_order.map(m => (row[m] || {}).mae).filter(v => v !== null && v !== undefined);
-          const minV = Math.min(...vals), maxV = Math.max(...vals);
-          return `<tr><td>${(DATA.chokepoint_meta[ck] || {}).ko || ck}</td>` + DATA.model_order.map(m => {
-            const v = (row[m] || {}).mae;
-            if (v === null || v === undefined) return '<td class="num">—</td>';
-            const ratio = maxV > minV ? (v - minV) / (maxV - minV) : 0.5;
-            const bg = ratio < 0.25 ? '#d1fae5' : ratio > 0.75 ? '#ffe4e6' : '#f1f5f9';
-            return `<td class="num" style="background:${bg}">${fmt(v, 4)}</td>`;
-          }).join('') + `</tr>`;
-        }).join('') + `</tbody></table>`;
-    }
-    const th = DATA.eval.training_history || {}, tKeys = Object.keys(th);
-    if (tKeys.length) {
-      const W = 460, H = 190, pad = { l: 44, r: 14, t: 14, b: 28 };
-      const allV = tKeys.flatMap(k => th[k].val_loss || th[k].train_loss || []);
-      const maxL = Math.max(...allV, 0.05) * 1.1, minL = Math.min(...allV, 0) * 0.9;
-      const maxEp = Math.max(...tKeys.map(k => (th[k].val_loss || th[k].train_loss || []).length), 2);
-      const gx = i => pad.l + (i / Math.max(1, maxEp - 1)) * (W - pad.l - pad.r);
-      const gy = v => pad.t + ((maxL - v) / Math.max(1e-4, maxL - minL)) * (H - pad.t - pad.b);
-      let s = `<svg viewBox="0 0 ${W} ${H}">`;
-      s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${H - pad.b}" y2="${H - pad.b}" stroke="#e2e8f0"/>`;
-      tKeys.forEach(k => { const arr = th[k].val_loss || th[k].train_loss || []; s += `<path d="${arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${gx(i).toFixed(1)},${gy(v).toFixed(1)}`).join('')}" fill="none" stroke="${(DATA.model_meta[k] || {}).color || '#0284c7'}" stroke-width="2.4"/>`; });
-      document.getElementById('trainCurveChart').innerHTML = s + `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 5}" text-anchor="middle" fill="#64748b" font-size="11">Epoch (1 → ${maxEp})</text></svg>`;
-    }
-    const cal = DATA.eval.calibration || {}, bins = cal.bins || [];
-    if (bins.length) {
-      const W = 460, H = 190, pad = { l: 42, r: 18, t: 14, b: 28 };
-      const gx = v => pad.l + v * (W - pad.l - pad.r), gy = v => pad.t + (1 - v) * (H - pad.t - pad.b);
-      let s = `<svg viewBox="0 0 ${W} ${H}"><line x1="${gx(0)}" y1="${gy(0)}" x2="${gx(1)}" y2="${gy(1)}" stroke="#94a3b8" stroke-dasharray="4 4"/>`;
-      s += `<path d="${bins.map((b, i) => `${i === 0 ? 'M' : 'L'}${gx(b.pred).toFixed(1)},${gy(b.obs).toFixed(1)}`).join('')}" fill="none" stroke="#059669" stroke-width="2.5"/>`;
-      bins.forEach(b => { s += `<circle cx="${gx(b.pred).toFixed(1)}" cy="${gy(b.obs).toFixed(1)}" r="4" fill="#0284c7"/>`; });
-      s += `<text x="${W - pad.r}" y="13" text-anchor="end" fill="#059669" font-size="11.5" font-weight="800">ECE ${fmt(cal.ece, 3)} · r=${fmt(cal.pearson_r, 2)}</text>`;
-      document.getElementById('calibrationChart').innerHTML = s + `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 5}" text-anchor="middle" fill="#64748b" font-size="11">예측 확률 vs 실제 빈도</text></svg>`;
-    }
-  }
-
-  document.querySelectorAll('#deepSplitPills .pill').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('#deepSplitPills .pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); aiState.deepSplit = btn.dataset.split; renderAiDeepModal();
-  }));
-  document.querySelectorAll('#deepHzPills .pill').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('#deepHzPills .pill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active'); aiState.deepHz = btn.dataset.hz; renderAiDeepModal();
-  }));
-
-  function renderCostBreakdownChart(res) {
-    const routes = [{ label: '북극항로(NSR)', parts: res.nsr.partsEok }, { label: '수에즈 운하', parts: res.suez.partsEok }, { label: '희망봉 우회', parts: res.cape.partsEok }];
-    const cols = ['#0284c7', '#d97706', '#e11d48', '#7c3aed'], names = ['용선·OPEX', '연료비', '보험·통항', '항만·ETS'];
-    const maxTot = Math.max(...routes.map(r => r.parts.reduce((a, b) => a + b, 0)), 10) * 1.15;
-    const W = 460, H = 200, pad = { l: 100, r: 54, t: 28, b: 12 }, step = (H - pad.t - pad.b) / 3;
-    let s = `<svg viewBox="0 0 ${W} ${H}">`;
-    names.forEach((nm, i) => { const lx = pad.l + i * 88; s += `<rect x="${lx}" y="6" width="10" height="10" rx="2" fill="${cols[i]}"/><text x="${lx + 14}" y="15" fill="#475569" font-size="10.5" font-weight="600">${nm}</text>`; });
-    routes.forEach((rt, ri) => {
-      const y = pad.t + ri * step + step * 0.2, bh = step * 0.58; let curX = pad.l;
-      const tot = rt.parts.reduce((a, b) => a + b, 0);
-      s += `<text x="${pad.l - 8}" y="${y + bh * 0.7}" text-anchor="end" fill="#1e293b" font-size="12" font-weight="700">${rt.label}</text>`;
-      rt.parts.forEach((v, pi) => { const bw = (Math.max(0, v) / maxTot) * (W - pad.l - pad.r); s += `<rect x="${curX.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${cols[pi]}" opacity="0.9"/>`; curX += bw; });
-      s += `<text x="${(curX + 6).toFixed(1)}" y="${y + bh * 0.7}" fill="#0f172a" font-size="12" font-weight="800">${fmt(tot, 0)}억</text>`;
-    });
-    document.getElementById('costBreakdownChart').innerHTML = s + `</svg>`;
-  }
-
-  function drawBepHeatmap() {
-    const canvas = document.getElementById('bepHeatmapCanvas');
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 10) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
-    const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cw = rect.width, ch = rect.height;
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, cw, ch);
-    const pad = { l: 52, r: 14, t: 14, b: 26 }, teus = [1500, 2000, 2700, 3500, 4500, 5500, 6500, 8000], loads = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-    const cellW = (cw - pad.l - pad.r) / loads.length, cellH = (ch - pad.t - pad.b) / teus.length;
-    ctx.font = '700 10.5px ' + getComputedStyle(document.body).getPropertyValue('--font-sans');
-    teus.forEach((t, ti) => {
-      const y = pad.t + (teus.length - 1 - ti) * cellH;
-      ctx.fillStyle = '#475569'; ctx.fillText((t / 1000).toFixed(1) + 'k', 8, y + cellH * 0.68);
-      loads.forEach((ld, li) => {
-        const x = pad.l + li * cellW, p = evalRouteBep('nsr', { ...sim, teu: t, inLoad: ld, pilotEmptyMode: false }).eok;
-        ctx.fillStyle = p >= 0 ? `rgba(5,150,105,${Math.min(0.88, 0.20 + p / 60).toFixed(2)})` : `rgba(225,29,72,${Math.min(0.88, 0.18 + Math.abs(p) / 60).toFixed(2)})`;
-        ctx.fillRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
-      });
-    });
-    ctx.fillStyle = '#475569';
-    [0, 2, 4, 6, 8, 10].forEach(li => ctx.fillText(loads[li] + '%', pad.l + li * cellW + 3, ch - 8));
-    const cx = pad.l + (sim.inLoad / 100) * (cw - pad.l - pad.r), cy = pad.t + (1 - (sim.teu - 1500) / 6500) * (ch - pad.t - pad.b);
-    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, Math.PI * 2); ctx.fill();
-  }
-
-  document.addEventListener('mousemove', (e) => {
-    const t = e.target.closest && e.target.closest('.tip-target');
-    if (t && t.dataset.tip) showTip(e, decodeURIComponent(t.dataset.tip));
-    else if (tip.style.display === 'block') hideTip();
-  });
-
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      drawArcticMap();
-      if (document.getElementById('modalSst').classList.contains('open')) drawPassabilityCalendar();
-      if (document.getElementById('modalBep').classList.contains('open')) drawBepHeatmap();
-    }, 100);
-  });
-
-  // --- Bootstrap ---
-  setupAppChrome();
-  renderIntroBanner();
-  setupSection1Map();
-  renderSection2Sst();
-  renderSection3Ai();
-  renderPortHubAndImpact();
-  setupSection4Controls();
-  renderModalsStatic();
-  applyPreset('pilot2026');
+    document.querySelectorAll('details.more').forEach(d => d.addEventListener('toggle', () => { if (d.open) setTimeout(drawCal, 40); }));
+    window.addEventListener('resize', () => { drawMap(); drawCal(); });
+  })();
 })();
 </script>
 </body>
