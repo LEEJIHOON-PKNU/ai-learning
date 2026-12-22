@@ -2533,7 +2533,7 @@ footer.src p { margin: 4px 0; }
 
   function renderSst() {
     const pk = DATA.sst.peak_warming_zone, cool = DATA.sst.coolest_2026_zone;
-    const pkReg = DATA.sst.regions.find(r => r.id === pk.id) || pk;
+    const pkReg = DATA.sst.regions.find(r => r.id === pk.id || r.ko === pk.ko) || pk;
     const pkAnom = pkReg.anomaly_2026 !== undefined ? pkReg.anomaly_2026 : pk.anomaly_2026;
     document.getElementById('sstSub').innerHTML =
       `서쪽 <strong>${pk.ko}</strong>${josa(pk.ko)} 부산 앞바다보다 <strong>${fmt(pk.amplification_ratio, 1)}배 빠르게 온난화</strong>(${signFmt(pk.trend_per_decade, 2)}°C/10년, 2026년 ${signFmt(pkAnom, 2)}°C)돼 얼음이 사라졌지만, ` +
