@@ -1666,8 +1666,9 @@ svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   padding: 9px 14px; box-shadow: var(--shadow-sm);
 }
-.scrubber { display: flex; align-items: center; gap: 10px; flex: 1 1 250px; min-width: 220px; }
-.scrubber input[type="range"] { flex: 1; accent-color: var(--cyan); height: 6px; cursor: pointer; }
+.scrubber { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 280px; }
+.scrubber input[type="range"] { flex: 1 1 80px; min-width: 64px; accent-color: var(--cyan); height: 6px; cursor: pointer; }
+#mapSpeedPills .pill { padding: 4px 7px; font-size: 11px; }
 .play-btn {
   background: #0f172a; color: #fff; border: none;
   border-radius: 9px; padding: 7px 14px; font-family: inherit; font-size: 13px; font-weight: 800;
@@ -1714,6 +1715,27 @@ svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 }
 
 .strat-col { display: flex; flex-direction: column; gap: 11px; }
+.quick-guide {
+  width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.qg-item {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
+  padding: 9px 12px; font-size: 12.5px; line-height: 1.48; color: var(--text-2);
+}
+.qg-item strong { color: var(--text); display: block; font-size: 12.5px; margin-bottom: 2px; }
+.map-guide-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px;
+  padding: 9px 14px; font-size: 12.5px; color: #0c4a6e; font-weight: 600;
+}
+.btn-highlight-scene {
+  background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; border: none;
+  border-radius: 9px; padding: 6px 12px; font-size: 12px; font-weight: 800;
+  cursor: pointer; font-family: inherit; white-space: nowrap; transition: transform 0.15s;
+}
+.btn-highlight-scene:hover { transform: translateY(-1px); filter: brightness(1.06); }
+@media (max-width: 900px) { .quick-guide { grid-template-columns: 1fr; } }
 .telem-strip {
   background: #0f172a; color: #f8fafc; border-radius: 13px;
   padding: 12px 15px; font-size: 12.5px; font-weight: 600; line-height: 1.5;
@@ -1922,13 +1944,18 @@ table.clean-tbl.compact th { font-size: 11px; }
 
 <main class="page-wrap" id="top">
 
-  <!-- Compact Intro Banner (~104px tall) -->
+  <!-- Compact Intro Banner with 10-Second Plain-Korean Guide -->
   <section class="intro-banner">
-    <div>
+    <div style="flex:1;min-width:280px">
       <h1 class="intro-title">2026 부산발 북극항로: 수온 변화부터 AI 예상 우회 경로·흑자 해법까지</h1>
-      <p class="intro-sub" id="introSubtitle">NOAA 26년 위성 실측과 RTX 5060 GPU 14일 예측으로 브란겔섬 유빙을 우회하고, 부산항 북극항로 흑자 전환 조건을 도출했습니다.</p>
+      <p class="intro-sub" id="introSubtitle">2026년 실제 북극항로 시범운항에서 겪은 유빙 조우와 40억 적자를 실제 위성 수온·해빙 데이터로 재현하고, AI 우회 경로와 부산항 흑자 조건을 검증한 시뮬레이터입니다.</p>
     </div>
     <div class="intro-pills" id="introPills"></div>
+    <div class="quick-guide">
+      <div class="qg-item"><strong>① 무엇을 비교하나요?</strong>실제 선박 GPS가 아니라, <b>2026년 실제 위성 해빙 지도</b> 위에서 출항일 지도(빨간 선) vs <b>AI 14일 예측 우회 경로(노란 선)</b>의 유빙·비용 차이를 비교합니다.</div>
+      <div class="qg-item"><strong>② 수온(SST)은 왜 중요한가요?</strong>서쪽 카라해는 부산보다 2.6배 급속 온난화로 열렸고, 동쪽 브란겔섬만 -2.1°C 냉각돼 유빙 함정이 생겼습니다. 수온을 같이 학습해야 2주 뒤 결빙을 잡습니다.</div>
+      <div class="qg-item"><strong>③ 어떻게 보면 되나요?</strong>아래 지도에서 <b>[🔥 브란겔섬 유빙 우회 보기]</b>를 눌러 재생한 뒤, 아래로 내려가 <b>부산항 흑자 전환 시뮬레이터</b> 슬라이더를 움직여 보세요.</div>
+    </div>
   </section>
 
   <!-- ==================== SECTION 1: INTERACTIVE ARCTIC MAP & PREDICTED ROUTE ==================== -->
@@ -1943,13 +1970,23 @@ table.clean-tbl.compact th { font-size: 11px; }
       </div>
     </div>
 
+    <div class="map-guide-strip">
+      <span>💡 <b>지도 보는 법:</b> <span style="color:#0284c7">━━ 파란 실선</span>(지나온 경로) · <span style="color:#b45309">┅▶ 노란 점선</span>(AI가 추천하는 앞으로의 우회 경로) · <span style="color:#e11d48">┅ 빨간 점선</span>(출항일 지도 고정 → 유빙 충돌)</span>
+      <button class="btn-highlight-scene" id="btnWrangelScene">🔥 핵심 장면: 브란겔섬 75% 유빙 우회 바로 보기</button>
+    </div>
+
     <div class="map-toolbar">
       <div class="pill-group" id="mapLegPills">
-        <button class="pill active" data-leg="outbound">출항 (부산→유럽 8/22~)</button>
-        <button class="pill" data-leg="inbound">귀항 (유럽→부산 9/20~)</button>
+        <button class="pill active" data-leg="outbound">출항 (8/22~)</button>
+        <button class="pill" data-leg="inbound">귀항 (9/20~)</button>
       </div>
       <div class="scrubber">
         <button class="play-btn" id="btnPlayPause">▶ 항해 재생</button>
+        <div class="pill-group" id="mapSpeedPills" title="재생 속도">
+          <button class="pill" data-ms="1800">0.5×</button>
+          <button class="pill active" data-ms="1000">1×</button>
+          <button class="pill" data-ms="500">2×</button>
+        </div>
         <input type="range" id="voyageSlider" min="0" max="25" value="8" />
         <span class="date-badge num" id="voyageDateLabel">2026-09-01</span>
       </div>
@@ -2504,6 +2541,7 @@ table.clean-tbl.compact th { font-size: 11px; }
     mode: 'obs',
     zoom: 'full',
     playing: false,
+    speedMs: 1000,
     timer: null,
     showAi: true,
     showStatic: true,
@@ -2957,17 +2995,34 @@ table.clean-tbl.compact th { font-size: 11px; }
     }));
 
     const btnPlay = document.getElementById('btnPlayPause');
+    function startPlayTimer() {
+      if (mapState.timer) clearInterval(mapState.timer);
+      mapState.timer = setInterval(() => {
+        const minI = parseInt(slider.min, 10), maxI = parseInt(slider.max, 10);
+        mapState.frameIdx = mapState.frameIdx >= maxI ? minI : mapState.frameIdx + 1;
+        slider.value = String(mapState.frameIdx);
+        drawArcticMap();
+      }, mapState.speedMs);
+    }
     btnPlay.addEventListener('click', () => {
       mapState.playing = !mapState.playing;
       btnPlay.textContent = mapState.playing ? '⏸ 정지' : '▶ 항해 재생';
-      if (mapState.playing) {
-        mapState.timer = setInterval(() => {
-          const minI = parseInt(slider.min, 10), maxI = parseInt(slider.max, 10);
-          mapState.frameIdx = mapState.frameIdx >= maxI ? minI : mapState.frameIdx + 1;
-          slider.value = String(mapState.frameIdx);
-          drawArcticMap();
-        }, 320);
-      } else if (mapState.timer) clearInterval(mapState.timer);
+      if (mapState.playing) startPlayTimer();
+      else if (mapState.timer) clearInterval(mapState.timer);
+    });
+    document.querySelectorAll('#mapSpeedPills .pill').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('#mapSpeedPills .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mapState.speedMs = parseInt(btn.dataset.ms, 10) || 1000;
+      if (mapState.playing) startPlayTimer();
+    }));
+    document.getElementById('btnWrangelScene').addEventListener('click', () => {
+      document.querySelectorAll('#mapLegPills .pill').forEach(b => b.classList.toggle('active', b.dataset.leg === 'inbound'));
+      document.querySelectorAll('#mapZoomPills .pill').forEach(b => b.classList.toggle('active', b.dataset.zoom === 'arctic'));
+      document.querySelectorAll('#mapModePills .pill').forEach(b => b.classList.toggle('active', b.dataset.mode === 'obs'));
+      mapState.zoom = 'arctic';
+      mapState.mode = 'obs';
+      applyLegRange('inbound');
     });
 
     document.querySelectorAll('#mapModePills .pill').forEach(btn => btn.addEventListener('click', () => {
@@ -3027,14 +3082,14 @@ table.clean-tbl.compact th { font-size: 11px; }
 
     applyLegRange('outbound');
 
-    // Subtle marching-dash animation when the map is in viewport
+    // Subtle, calm marching-dash animation when the map is in viewport
     let lastTs = 0;
     function tickDash(ts) {
-      if (ts - lastTs > 65) {
+      if (ts - lastTs > 85) {
         lastTs = ts;
         const r = canvas.getBoundingClientRect();
         if (r.bottom > 0 && r.top < window.innerHeight && !document.querySelector('.modal-backdrop.open')) {
-          mapState.dashPhase = (mapState.dashPhase + 1.4) % 320;
+          mapState.dashPhase = (mapState.dashPhase + 0.55) % 320;
           drawArcticMap();
         }
       }
