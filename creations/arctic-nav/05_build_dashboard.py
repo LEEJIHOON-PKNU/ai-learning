@@ -1513,27 +1513,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <title>부산에서 북극항로로 — 수온 비교 · AI 예상 경로 · 부산항 경제성</title>
 <style>
 :root {
-  --page: #f9f9f9;
-  --surface: #ffffff;
-  --ink: #18181b;
-  --ink2: #52525b;
-  --ink3: #71717a;
-  --line: #e4e4e7;
-  --line2: #d4d4d8;
-  --blue: #0284c7;
-  --blue-soft: #f0f9ff;
-  --amber: #d97706;
-  --red: #dc2626;
-  --red-soft: #fef2f2;
-  --green: #059669;
-  --green-soft: #ecfdf5;
+  --page: #07111f;
+  --surface: #0d1b2e;
+  --surface2: #12243d;
+  --ink: #f1f5f9;
+  --ink2: #94a3b8;
+  --ink3: #64748b;
+  --line: #1b314e;
+  --line2: #28456b;
+  --blue: #38bdf8;
+  --blue-soft: rgba(56, 189, 248, 0.12);
+  --amber: #fbbf24;
+  --red: #fb7185;
+  --red-soft: rgba(244, 63, 94, 0.12);
+  --green: #34d399;
+  --green-soft: rgba(16, 185, 129, 0.12);
   --font: system-ui, -apple-system, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--page);
+  background: radial-gradient(ellipse at 50% 0%, #0e223d 0%, var(--page) 56%);
+  background-attachment: fixed;
   color: var(--ink);
   font: 15.5px/1.65 var(--font);
   word-break: keep-all;
@@ -1568,8 +1570,8 @@ h1 {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(249, 249, 249, 0.96);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 17, 31, 0.92);
+  backdrop-filter: blur(10px);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   padding: 11px 0;
@@ -1586,18 +1588,19 @@ h1 {
   border: 1px solid var(--line2);
   border-radius: 8px;
   padding: 6px 13px;
-  font: 600 13.5px/1.2 var(--font);
+  font: 700 13.5px/1.2 var(--font);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
-.btn:hover { background: #f4f4f5; }
-.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn.primary:hover { background: #27272a; }
+.btn:hover { background: var(--surface2); border-color: var(--blue); }
+.btn.primary { background: var(--blue); color: #07111f; border-color: var(--blue); }
+.btn.primary:hover { background: #7dd3fc; }
 .btn.icon { padding: 6px 10px; font-size: 15px; }
 .seg {
   display: inline-flex;
-  background: #ededf0;
+  background: #0a1626;
+  border: 1px solid var(--line);
   padding: 2px;
   border-radius: 8px;
   gap: 2px;
@@ -1614,9 +1617,9 @@ h1 {
   white-space: nowrap;
 }
 .seg button.active {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  background: #17304f;
+  color: #f8fafc;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
 }
 .scrub {
   display: flex;
@@ -1685,8 +1688,9 @@ h2 {
   height: 440px;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #cbd5e1;
-  background: #0a1c2e;
+  border: 1px solid var(--line2);
+  background: #081728;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 .map-box canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .map-hud {
@@ -1748,8 +1752,8 @@ table.clean th:first-child, table.clean td:first-child { text-align: left; }
 table.clean th {
   font-size: 12px;
   font-weight: 700;
-  color: var(--ink3);
-  background: #fafafa;
+  color: var(--ink2);
+  background: #0a1626;
 }
 table.clean tr:last-child td { border-bottom: none; }
 table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
@@ -1856,7 +1860,7 @@ table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
 .tier-radios button {
   appearance: none;
   border: 1px solid var(--line2);
-  background: #fafafa;
+  background: #0a1626;
   border-radius: 8px;
   padding: 8px 6px;
   cursor: pointer;
@@ -1864,13 +1868,13 @@ table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
   color: var(--ink);
   text-align: center;
 }
-.tier-radios button small { display: block; font-weight: 500; color: var(--ink3); font-size: 11px; margin-top: 2px; }
+.tier-radios button small { display: block; font-weight: 500; color: var(--ink2); font-size: 11px; margin-top: 2px; }
 .tier-radios button.active {
-  background: var(--ink);
-  color: #fff;
-  border-color: var(--ink);
+  background: rgba(56, 189, 248, 0.16);
+  color: #f8fafc;
+  border-color: var(--blue);
 }
-.tier-radios button.active small { color: #d4d4d8; }
+.tier-radios button.active small { color: #7dd3fc; }
 
 .verdict {
   padding: 16px 20px;
@@ -1879,8 +1883,8 @@ table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
   background: var(--surface);
   margin-bottom: 16px;
 }
-.verdict.profit { background: var(--green-soft); border-color: #a7f3d0; }
-.verdict.loss { background: var(--red-soft); border-color: #fecaca; }
+.verdict.profit { background: var(--green-soft); border-color: rgba(52, 211, 153, 0.45); }
+.verdict.loss { background: var(--red-soft); border-color: rgba(251, 113, 133, 0.45); }
 .verdict-label { font-size: 13px; font-weight: 700; color: var(--ink2); }
 .verdict-val { font-size: 34px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; margin: 4px 0; }
 .verdict.profit .verdict-val { color: var(--green); }
@@ -1892,7 +1896,7 @@ table.clean tr.hi { background: var(--blue-soft); font-weight: 700; }
   gap: 14px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(0,0,0,0.08);
+  border-top: 1px solid rgba(255,255,255,0.10);
   font-size: 13px;
 }
 
@@ -2528,7 +2532,7 @@ footer.src p { margin: 4px 0; }
 
   // SECTION 2: SST & AI EVIDENCE
   const SST_KEEP = ['busan_strait', 'kara_gate', 'vilkitsky_strait', 'wrangel_chukchi'];
-  const SST_COLORS = { busan_strait: '#71717a', kara_gate: '#ea580c', vilkitsky_strait: '#ca8a04', wrangel_chukchi: '#0284c7' };
+  const SST_COLORS = { busan_strait: '#94a3b8', kara_gate: '#fb923c', vilkitsky_strait: '#facc15', wrangel_chukchi: '#38bdf8' };
   let soloSst = null;
 
   function renderSst() {
@@ -2563,11 +2567,11 @@ footer.src p { margin: 4px 0; }
     let s = `<svg viewBox="0 0 ${W} ${H}">`;
     for (let g = Math.ceil(yMin); g <= Math.floor(yMax); g += 1) {
       const y = yOf(g);
-      s += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="${g === 0 ? '#a1a1aa' : '#e4e4e7'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"/>`;
-      s += `<text x="${p.l - 6}" y="${y + 4}" text-anchor="end" fill="#71717a" font-size="11">${g > 0 ? '+' + g : g}°C</text>`;
+      s += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="${g === 0 ? '#475569' : '#1b314e'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"/>`;
+      s += `<text x="${p.l - 6}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${g > 0 ? '+' + g : g}°C</text>`;
     }
     [0, 5, 10, 15, 20, yrs.length - 1].forEach(i => {
-      if (i < yrs.length) s += `<text x="${xOf(i)}" y="${H - 6}" text-anchor="middle" fill="#71717a" font-size="11">${yrs[i]}</text>`;
+      if (i < yrs.length) s += `<text x="${xOf(i)}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="11">${yrs[i]}</text>`;
     });
     norm.forEach(r => {
       let d = '';
@@ -2596,17 +2600,17 @@ footer.src p { margin: 4px 0; }
     const sstGain = abl.rmse_reduction_pct || 12.9;
 
     const bars = [
-      { label: '출항일 지도 유지 (기존)', val: persR, col: '#a1a1aa', tag: '기준' },
+      { label: '출항일 지도 유지 (기존)', val: persR, col: '#475569', tag: '기준' },
       { label: 'AI 앙상블 (수온 제외)', val: ablR, col: '#64748b', tag: `-${fmt((1 - ablR / persR) * 100, 1)}%` },
-      { label: 'AI 앙상블 (수온+해빙 결합)', val: ensR, col: '#0284c7', tag: `-${fmt(skill, 1)}%` },
+      { label: 'AI 앙상블 (수온+해빙 결합)', val: ensR, col: '#38bdf8', tag: `-${fmt(skill, 1)}%` },
     ];
     const W = 520, H = 156, padL = 165, padR = 105, maxV = persR * 1.08;
     let s = `<svg viewBox="0 0 ${W} ${H}">`;
     bars.forEach((b, i) => {
       const y = 14 + i * 46, bh = 28, bw = Math.max(8, (b.val / maxV) * (W - padL - padR));
-      s += `<text x="${padL - 10}" y="${y + 19}" text-anchor="end" fill="${i === 2 ? '#18181b' : '#52525b'}" font-size="12.5" font-weight="${i === 2 ? 800 : 600}">${b.label}</text>`;
+      s += `<text x="${padL - 10}" y="${y + 19}" text-anchor="end" fill="${i === 2 ? '#f1f5f9' : '#94a3b8'}" font-size="12.5" font-weight="${i === 2 ? 800 : 600}">${b.label}</text>`;
       s += `<rect x="${padL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${b.col}"/>`;
-      s += `<text x="${(padL + bw + 8).toFixed(1)}" y="${y + 19}" fill="${i === 2 ? '#0284c7' : '#3f3f46'}" font-size="12.5" font-weight="800">${fmt(b.val, 4)} (${b.tag})</text>`;
+      s += `<text x="${(padL + bw + 8).toFixed(1)}" y="${y + 19}" fill="${i === 2 ? '#38bdf8' : '#cbd5e1'}" font-size="12.5" font-weight="800">${fmt(b.val, 4)} (${b.tag})</text>`;
     });
     document.getElementById('aiBarChart').innerHTML = s + '</svg>';
     document.getElementById('aiSummaryNote').innerHTML =
@@ -2718,9 +2722,9 @@ footer.src p { margin: 4px 0; }
     let s = `<svg viewBox="0 0 ${W} ${H}">`;
     ports.forEach((p, i) => {
       const y = 8 + i * 31, bh = 20, bw = (p.composite_score / 100) * (W - padL - padR);
-      s += `<text x="${padL - 8}" y="${y + 14}" text-anchor="end" fill="${p.is_busan ? '#0284c7' : '#3f3f46'}" font-size="12" font-weight="${p.is_busan ? 800 : 600}">#${p.rank} ${p.name_ko}</text>`;
-      s += `<rect x="${padL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="${p.is_busan ? '#0284c7' : '#94a3b8'}"/>`;
-      s += `<text x="${(padL + bw + 7).toFixed(1)}" y="${y + 14}" fill="${p.is_busan ? '#0284c7' : '#52525b'}" font-size="11.5" font-weight="700">${fmt(p.composite_score, 1)}점 · $${fmtInt(p.hub_cost_usd)}/TEU</text>`;
+      s += `<text x="${padL - 8}" y="${y + 14}" text-anchor="end" fill="${p.is_busan ? '#38bdf8' : '#cbd5e1'}" font-size="12" font-weight="${p.is_busan ? 800 : 600}">#${p.rank} ${p.name_ko}</text>`;
+      s += `<rect x="${padL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="${p.is_busan ? '#38bdf8' : '#475569'}"/>`;
+      s += `<text x="${(padL + bw + 7).toFixed(1)}" y="${y + 14}" fill="${p.is_busan ? '#38bdf8' : '#94a3b8'}" font-size="11.5" font-weight="700">${fmt(p.composite_score, 1)}점 · $${fmtInt(p.hub_cost_usd)}/TEU</text>`;
     });
     document.getElementById('portChart').innerHTML = s + '</svg>';
   })();
@@ -2745,19 +2749,19 @@ footer.src p { margin: 4px 0; }
       cvs.width = Math.round(rect.width * dpr); cvs.height = Math.round(rect.height * dpr);
       const ctx = cvs.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const cw = rect.width, ch = rect.height, pL = 44, pT = 18, pR = 10, pB = 8;
-      ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = '#081425'; ctx.fillRect(0, 0, cw, ch);
       const yrs = cal.years, doys = cal.doys, mat = cal.max_ice_matrix;
       const cellW = (cw - pL - pR) / doys.length, cellH = (ch - pT - pB) / yrs.length;
-      ctx.fillStyle = '#71717a'; ctx.font = '600 10.5px ' + getComputedStyle(document.body).fontFamily;
+      ctx.fillStyle = '#94a3b8'; ctx.font = '600 10.5px ' + getComputedStyle(document.body).fontFamily;
       [{ m: '7월', d: 182 }, { m: '8월', d: 213 }, { m: '9월', d: 244 }, { m: '10월', d: 274 }, { m: '11월', d: 305 }].forEach(mo => {
         const idx = doys.findIndex(d => d >= mo.d);
         if (idx >= 0) ctx.fillText(mo.m, pL + idx * cellW + 2, 13);
       });
       yrs.forEach((yr, yi) => {
         const y = pT + yi * cellH;
-        if (yi % 5 === 0 || yi === yrs.length - 1) { ctx.fillStyle = '#52525b'; ctx.fillText(String(yr), 4, y + cellH * 0.85); }
+        if (yi % 5 === 0 || yi === yrs.length - 1) { ctx.fillStyle = '#94a3b8'; ctx.fillText(String(yr), 4, y + cellH * 0.85); }
         mat[yi].forEach((v, xi) => {
-          ctx.fillStyle = v < 15 ? '#059669' : (v < 40 ? '#34d399' : (v < 60 ? '#fbbf24' : '#e4e4e7'));
+          ctx.fillStyle = v < 15 ? '#10b981' : (v < 40 ? '#34d399' : (v < 60 ? '#f59e0b' : '#1b314e'));
           ctx.fillRect(pL + xi * cellW, y, Math.max(1, cellW - 0.5), Math.max(1, cellH - 0.5));
         });
       });
