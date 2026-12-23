@@ -1,0 +1,121 @@
+#usda 1.0
+(
+    defaultPrim = "SteelworksHall"
+    doc = "SteelCrane-IsaacRL — Calibrated on UCI #851 DAEWOO Steel Co. Ltd (Gwangyang, South Korea)"
+    metersPerUnit = 1.0
+    upAxis = "Z"
+)
+
+def Xform "SteelworksHall"
+{
+    def DistantLight "HallOverheadLight"
+    {
+        float inputs:intensity = 3500
+        float3 xformOp:rotateXYZ = (35, 20, 0)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def Cube "FactoryFloor"
+    {
+        double size = 1.0
+        double3 xformOp:translate = (18.00, 11.00, -0.15)
+        double3 xformOp:scale = (36.00, 22.00, 0.30)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        color3f[] primvars:displayColor = [(0.14, 0.16, 0.20)]
+    }
+
+    def Cube "RailBeamSouth"
+    {
+        double size = 1.0
+        double3 xformOp:translate = (18.00, 0.35, 14.00)
+        double3 xformOp:scale = (36.00, 0.50, 0.70)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        color3f[] primvars:displayColor = [(0.32, 0.36, 0.42)]
+    }
+
+    def Cube "RailBeamNorth"
+    {
+        double size = 1.0
+        double3 xformOp:translate = (18.00, 21.65, 14.00)
+        double3 xformOp:scale = (36.00, 0.50, 0.70)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        color3f[] primvars:displayColor = [(0.32, 0.36, 0.42)]
+    }
+
+    def Xform "Obstacles"
+    {
+        def Cube "eaf_furnace"
+        {
+            double size = 1.0
+            double3 xformOp:translate = (15.00, 7.00, 3.70)
+            double3 xformOp:scale = (6.00, 8.00, 7.40)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            color3f[] primvars:displayColor = [(1.0, 0.341, 0.133)]
+        }
+        def Cube "rolling_mill"
+        {
+            double size = 1.0
+            double3 xformOp:translate = (22.50, 14.75, 3.10)
+            double3 xformOp:scale = (6.00, 8.50, 6.20)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            color3f[] primvars:displayColor = [(0.231, 0.51, 0.965)]
+        }
+        def Cube "coil_rack"
+        {
+            double size = 1.0
+            double3 xformOp:translate = (15.00, 17.00, 2.70)
+            double3 xformOp:scale = (5.00, 6.00, 5.40)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            color3f[] primvars:displayColor = [(0.918, 0.702, 0.031)]
+        }
+    }
+
+    def Xform "OverheadBridgeCrane"
+    {
+        double3 xformOp:translate = (6.0, 0.0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "BridgeGirder"
+        {
+            double size = 1.0
+            double3 xformOp:translate = (0.0, 11.00, 14.00)
+            double3 xformOp:scale = (1.35, 22.00, 1.05)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+            color3f[] primvars:displayColor = [(0.96, 0.72, 0.08)]
+        }
+
+        def Xform "Trolley"
+        {
+            double3 xformOp:translate = (0.0, 8.0, 13.35)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+
+            def Cube "TrolleyCarriage"
+            {
+                double size = 1.0
+                double3 xformOp:scale = (2.2, 2.0, 0.85)
+                uniform token[] xformOpOrder = ["xformOp:scale"]
+                color3f[] primvars:displayColor = [(0.18, 0.22, 0.28)]
+            }
+
+            def Cylinder "HoistCable"
+            {
+                double radius = 0.07
+                double height = 9.5
+                uniform token axis = "Z"
+                double3 xformOp:translate = (0.0, 0.0, -4.75)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+                color3f[] primvars:displayColor = [(0.75, 0.78, 0.82)]
+            }
+
+            def Cylinder "HotSteelCoil"
+            {
+                double radius = 1.05
+                double height = 1.65
+                uniform token axis = "Y"
+                double3 xformOp:translate = (0.0, 0.0, -9.8)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+                color3f[] primvars:displayColor = [(0.98, 0.42, 0.14)]
+            }
+        }
+    }
+}
