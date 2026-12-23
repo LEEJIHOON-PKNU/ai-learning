@@ -6,7 +6,7 @@ Compares:
                     formula (controllers.vfd_policy_to_accel)
 
 Usage:
-  python -X utf8 03_evaluate_and_roi.py --ckpt <checkpoint.pt, or a folder with ppo_eco_safe_best.pt>
+  python -X utf8 03_evaluate_and_roi.py --ckpt <checkpoint.pt, or a folder with *_best.pt>
                                         [--out <eval_bundle.json>]
 
 Computes:
@@ -313,7 +313,11 @@ def compute_annual_roi(bench_map: dict[str, dict], co2_kg_per_kwh: float) -> dic
 
 
 def main(ckpt: Path, out_file: Path, gpu_util_report: dict | None = None) -> None:
-    ckpt_file = ckpt / "ppo_eco_safe_best.pt" if ckpt.is_dir() else ckpt
+    if ckpt.is_dir():
+        cands = [ckpt / "ppo_eco_safe_best.pt", ckpt / f"{ckpt.name}_best.pt", *sorted(ckpt.glob("*_best.pt"))]
+        ckpt_file = next((p for p in cands if p.is_file()), ckpt / "ppo_eco_safe_best.pt")
+    else:
+        ckpt_file = ckpt
     ckpt_dir = ckpt_file.parent
     out_file.parent.mkdir(parents=True, exist_ok=True)
     profiles_path = DATA_PROC_DIR / "factory_profiles.npz"
@@ -470,7 +474,7 @@ if __name__ == "__main__":
 
     p = argparse.ArgumentParser()
     p.add_argument("--ckpt", "--ckpt-dir", dest="ckpt", type=Path, required=True,
-                   help="Checkpoint file, or a folder that holds ppo_eco_safe_best.pt")
+                   help="Checkpoint file, or a folder that holds *_best.pt")
     p.add_argument("--out", type=Path, default=OUTPUTS_DIR / "eval_bundle.json")
     p.add_argument("--gpu-util-pct", type=float, default=0.0)
     p.add_argument("--gpu-max-mib", type=int, default=0)
