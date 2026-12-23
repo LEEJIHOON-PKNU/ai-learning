@@ -1,7 +1,6 @@
-"""Step 4: Export OpenUSD (.usda), URDF (.urdf), and Isaac Lab DirectRLEnv adapter.
+"""Step 4: Export the hall as OpenUSD (.usda), the crane as URDF (.urdf) and helpers for Isaac Lab.
 
-Ensures direct interoperability between our PyTorch GPU-vectorized crane simulator
-(trained on pknu-gpu RTX 6000 Ada) and NVIDIA Omniverse Isaac Sim / Isaac Lab.
+Training and evaluation do not use these files. Both run in our own PyTorch simulator (steel_crane_env.py).
 """
 
 from __future__ import annotations
@@ -56,7 +55,7 @@ def write_openusd_scene(path: Path) -> None:
     usda = f"""#usda 1.0
 (
     defaultPrim = "SteelworksHall"
-    doc = "SteelCrane-IsaacRL — Calibrated on UCI #851 DAEWOO Steel Co. Ltd (Gwangyang, South Korea)"
+    doc = "SteelCrane-IsaacRL: steelworks hall with an assumed layout"
     metersPerUnit = 1.0
     upAxis = "Z"
 )
@@ -249,11 +248,10 @@ def write_urdf(path: Path) -> None:
 
 
 def write_isaaclab_adapter(path: Path) -> None:
-    code = '''"""NVIDIA Isaac Lab DirectRLEnv Adapter for SteelCrane-IsaacRL.
+    code = '''"""Helpers for bringing SteelCrane-IsaacRL into NVIDIA Isaac Lab.
 
-Drop-in wrapper showing how the trained SteelCrane-PPO checkpoint (`ppo_eco_safe_best.pt`)
-and calibrated Daewoo Steel factory telemetry attach to NVIDIA Isaac Lab (PhysX 5 GPU).
-Requires an Isaac Sim / Isaac Lab workstation (`omni.isaac.lab` or `isaaclab`).
+A checkpoint loader, and the mapping between the joints in `gantry_crane.urdf` and the state of our own
+PyTorch simulator. This is not an Isaac Lab environment: training and evaluation use `steel_crane_env.py`.
 """
 
 from __future__ import annotations
@@ -262,7 +260,7 @@ import torch
 
 
 def load_trained_steelcrane_policy(checkpoint_path: str, device: str = "cuda:0"):
-    """Load the pknu-gpu trained Residual Actor-Critic policy for Isaac Sim inference."""
+    """Load a trained actor-critic policy from a checkpoint."""
     from controllers import CraneActorCritic
 
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)

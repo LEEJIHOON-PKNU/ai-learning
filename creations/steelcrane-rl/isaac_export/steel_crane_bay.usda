@@ -1,7 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "SteelworksHall"
-    doc = "SteelCrane-IsaacRL — Calibrated on UCI #851 DAEWOO Steel Co. Ltd (Gwangyang, South Korea)"
+    doc = "SteelCrane-IsaacRL: steelworks hall with an assumed layout"
     metersPerUnit = 1.0
     upAxis = "Z"
 )

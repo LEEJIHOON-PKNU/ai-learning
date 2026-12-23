@@ -1,15 +1,19 @@
 """Step 5: Render publication-grade 3D perspective side-by-side GIF animations & keyframe snapshots.
 
-Generates standalone 2-way comparison animations from the real physics trajectories in eval_bundle.json
-comparing Industrial L-Path LQR PLC (left) vs SteelCrane-ResidualPPO (right):
+Generates standalone 2-way comparison animations from the simulated trajectories in eval_bundle.json
+comparing Industrial L-Path LQR PLC (left) vs SteelCrane PPO (right):
   1. animations/crane_lqr_vs_ppo_3d.gif       (On-Peak 385 kW · 20t coil, Gwangyang DAEWOO Steel UCI #851)
   2. animations/surge_lqr_vs_ppo_3d.gif       (Extreme Surge 420 kW · 21t coil + EAF updraft)
   3. animations/keyframe_lqr_vs_ppo.png       (High-res mid-flight snapshot — On-Peak 385 kW)
   4. animations/keyframe_surge_lqr_vs_ppo.png (High-res mid-flight snapshot — Extreme Surge 420 kW)
+
+Usage:
+  python -X utf8 05_render_animations.py [--eval-bundle <eval_bundle.json>] [--out-dir <folder>]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -21,11 +25,16 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
 from PIL import Image
 
-from config import ANIM_DIR, BRIDGE_Z, HALL_X, HALL_Y, OBSTACLES, OUTPUTS_DIR, PLANT_PEAK_CAP_KW
+from config import ANIM_DIR, BRIDGE_Z, HALL_X, HALL_Y, MAX_STEPS, OBSTACLES, OUTPUTS_DIR, PLANT_PEAK_CAP_KW, SIM_DT
 
 FACTORY_LABEL = "Gwangyang DAEWOO Steel (UCI #851)"
 LEFT_CTRL_LABEL = "Industrial L-Path LQR PLC"
-RIGHT_CTRL_LABEL = "SteelCrane-ResidualPPO"
+RIGHT_CTRL_LABEL = "SteelCrane PPO"
+
+
+def panel_title(label: str, summary: dict) -> str:
+    result = f"Cycle {summary['cycle_s']:.1f}s" if summary["success"] else f"Not delivered in {MAX_STEPS * SIM_DT:.0f}s"
+    return f"{label}  |  {result} · Peak {summary['peak_total_kw']:.0f} kW"
 
 
 def draw_box_3d(ax, xmin, xmax, ymin, ymax, zmin, zmax, color, alpha=0.58, edgecolor="#cbd5e1", lw=0.75):
@@ -143,6 +152,8 @@ def draw_steelworks_stage(
         status_txt, status_col = "COLLISION!", "#ef4444"
     elif frame["done"]:
         status_txt, status_col = "LANDED OK", "#22c55e"
+    elif frame is full_frames[-1]:
+        status_txt, status_col = "NOT DELIVERED", "#ef4444"
     elif breached:
         status_txt, status_col = "PEAK BREACH!", "#ef4444"
     else:
@@ -224,12 +235,12 @@ def render_pair_gif(
         ax2 = fig.add_subplot(gs[0, 1], projection="3d")
         draw_steelworks_stage(
             ax1, scenario, lf[fi_l], lf[: fi_l + 1], lf,
-            f"{left_label}  |  Cycle {lsum['cycle_s']:.1f}s · Peak {lsum['peak_total_kw']:.0f} kW",
+            panel_title(left_label, lsum),
             left_color, peak_cap,
         )
         draw_steelworks_stage(
             ax2, scenario, rf[fi_r], rf[: fi_r + 1], rf,
-            f"{right_label}  |  Cycle {rsum['cycle_s']:.1f}s · Peak {rsum['peak_total_kw']:.0f} kW",
+            panel_title(right_label, rsum),
             right_color, peak_cap,
         )
 
@@ -325,7 +336,11 @@ def render_pair_gif(
 
 
 def main() -> None:
-    bundle = json.loads((OUTPUTS_DIR / "eval_bundle.json").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description="Render the LQR vs PPO comparison GIFs.")
+    parser.add_argument("--eval-bundle", type=Path, default=OUTPUTS_DIR / "eval_bundle.json")
+    parser.add_argument("--out-dir", type=Path, default=ANIM_DIR)
+    args = parser.parse_args()
+    bundle = json.loads(args.eval_bundle.read_text(encoding="utf-8"))
     sc_by_id = {s["id"]: s for s in bundle["scenarios"]}
     peak_cap = float(bundle["peak_cap_kw"])
 
@@ -338,8 +353,8 @@ def main() -> None:
         right_key="ppo_eco_safe",
         right_label=RIGHT_CTRL_LABEL,
         right_color="#22d3ee",
-        out_gif=ANIM_DIR / "crane_lqr_vs_ppo_3d.gif",
-        keyframe_png=ANIM_DIR / "keyframe_lqr_vs_ppo.png",
+        out_gif=args.out_dir / "crane_lqr_vs_ppo_3d.gif",
+        keyframe_png=args.out_dir / "keyframe_lqr_vs_ppo.png",
         peak_cap=peak_cap,
         frame_skip=2,
     )
@@ -353,8 +368,8 @@ def main() -> None:
         right_key="ppo_eco_safe",
         right_label=RIGHT_CTRL_LABEL,
         right_color="#22d3ee",
-        out_gif=ANIM_DIR / "surge_lqr_vs_ppo_3d.gif",
-        keyframe_png=ANIM_DIR / "keyframe_surge_lqr_vs_ppo.png",
+        out_gif=args.out_dir / "surge_lqr_vs_ppo_3d.gif",
+        keyframe_png=args.out_dir / "keyframe_surge_lqr_vs_ppo.png",
         peak_cap=peak_cap,
         frame_skip=2,
     )

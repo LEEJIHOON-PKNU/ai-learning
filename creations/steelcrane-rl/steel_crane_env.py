@@ -1,11 +1,12 @@
-"""Isaac-style GPU-vectorized 5-DOF Coupled Steelworks Overhead Crane Physics Simulator.
+"""GPU-vectorized 5-DOF overhead crane simulator, written in PyTorch.
 
-Architecture mirrors NVIDIA Isaac Lab DirectRLEnv:
-- Zero-copy GPU-resident batched tensors for N parallel factory halls (1 to 32,768+).
+All crane physics is computed here, without Isaac Sim, Isaac Lab or PhysX. Only the code structure
+follows Isaac Lab's DirectRLEnv.
+- Batched tensors for N parallel factory halls stay on the GPU.
 - 4th-order Runge-Kutta (RK4) integration of nonlinear coupled Euler-Lagrange
   bridge-trolley-hoist + 3D spherical pendulum payload dynamics.
-- Calibrated directly from real UCI #851 DAEWOO Steel Co. Ltd (Gwangyang, Korea)
-  15-minute factory power, load type, CO2, and KEPCO TOU tariff telemetry.
+- Factory power and load type are the 15-minute records of UCI #851 (DAEWOO Steel Co. Ltd, Gwangyang,
+  Korea). Crane data, hall layout, coil masses and tariffs are assumptions.
 """
 
 from __future__ import annotations
@@ -56,6 +57,11 @@ class EnvConfig:
     domain_rand: bool = True
     energy_aware: bool = True
     peak_cap_kw: float = PLANT_PEAK_CAP_KW
+    timeout_penalty: float = 120.0  # reward lost when the time runs out before landing (02_train_ppo_gpu.py uses 360)
+    first_breach_penalty: float = 0.0  # charged once per episode, at the step where the cap is first exceeded
+    margin_warn_coef: float = 0.65  # cost per step of being within 28 kW below the cap
+    boost_min_kw: float = 320.0  # lower base load for training-only oversampling of tight-headroom states
+    boost_max_kw: float = float("inf")  # upper base load for training-only oversampling of tight-headroom states
     max_steps: int = MAX_STEPS
     dt: float = SIM_DT
     substeps: int = SUBSTEPS
@@ -229,7 +235,7 @@ class SteelCraneIsaacEnv:
         # During training with energy_aware, oversample high-load factory states (35% peak boost)
         # so the policy sees abundant tight-headroom scenarios and masters peak shaving cleanly!
         if self.cfg.split == "train" and self.cfg.energy_aware:
-            high_mask = self.prof_base_kw >= 320.0
+            high_mask = (self.prof_base_kw >= self.cfg.boost_min_kw) & (self.prof_base_kw < self.cfg.boost_max_kw)
             high_indices = torch.nonzero(high_mask, as_tuple=False).squeeze(-1)
             if high_indices.numel() > 0:
                 boost = torch.rand(n, device=self.device, generator=self.rng) < 0.35
@@ -244,7 +250,7 @@ class SteelCraneIsaacEnv:
         self.tou_krw[env_ids] = tou_krw
         self.load_id[env_ids] = load_id
 
-        # Calibrate coil mass from real factory Load_Type (Light: 6-12t, Medium: 11-18t, Max: 16-22t)
+        # Draw an assumed coil mass for the recorded Load_Type (Light: 6-12t, Medium: 11-18t, Max: 16-22t)
         u_m = torch.rand(n, device=self.device, generator=self.rng)
         mass = torch.where(
             load_id == 0,
@@ -571,7 +577,9 @@ class SteelCraneIsaacEnv:
         self.ep_peak_crane_kw = torch.maximum(self.ep_peak_crane_kw, crane_kw)
         self.ep_peak_total_kw = torch.maximum(self.ep_peak_total_kw, total_kw)
         self.ep_peak_excess_kwh += peak_excess_kw * dt_hr
-        self.ep_peak_breach_steps += (peak_excess_kw > 1.0).long()
+        over_cap = peak_excess_kw > 1.0
+        self.ep_peak_breach_steps += over_cap.long()
+        first_over = over_cap & (self.ep_peak_breach_steps == 1)
 
         # Payload kinematics & obstacle clearance
         px, py, pz = self._payload_pos(self.x, self.y, self.L, self.tx, self.ty)
@@ -636,14 +644,14 @@ class SteelCraneIsaacEnv:
             excess_norm = peak_excess_kw / 15.0
             r_peak = -(4.0 * excess_norm + 5.0 * (excess_norm * excess_norm)).clamp(max=22.0)
             margin_warn = torch.clamp((total_kw - (self.peak_cap_kw - 28.0)) / 28.0, min=0.0, max=1.0)
-            r_peak = r_peak - 0.65 * margin_warn * (crane_kw > 15.0).float()
+            r_peak = r_peak - self.cfg.margin_warn_coef * margin_warn * (crane_kw > 15.0).float() - self.cfg.first_breach_penalty * first_over.float()
         else:
             r_energy = 0.0
             r_peak = 0.0
 
         # 7) Precision dead-stop landing bonus + clear timeout penalty (prevents ever slowing to timeout!)
         timeout = self.step_count >= self.max_steps
-        r_goal = 260.0 * reached.float() + 0.8 * in_goal.float() - 120.0 * (timeout & (~reached)).float()
+        r_goal = 260.0 * reached.float() + 0.8 * in_goal.float() - self.cfg.timeout_penalty * (timeout & (~reached)).float()
 
         reward = r_prog + r_settle + r_sway + r_obs + r_smooth + r_time + r_energy + r_peak + r_goal
         self.prev_act = act

@@ -1,8 +1,13 @@
 """Step 3: Evaluate 2-way industrial comparison on held-out Nov-Dec 2018 Gwangyang DAEWOO Steel data.
 
 Compares:
-  1. safe_lqr     : Industrial L-Path LQR PLC (현장 표준) — certified 100% safe baseline
-  2. ppo_eco_safe : SteelCrane-ResidualPPO (Isaac-DRL) — trained on pknu-gpu RTX 6000 Ada
+  1. safe_lqr     : Industrial L-Path LQR PLC (현장 표준), the classical baseline
+  2. ppo_eco_safe : SteelCrane PPO, a small network that sets three limits of a fixed LQR-based
+                    formula (controllers.vfd_policy_to_accel)
+
+Usage:
+  python -X utf8 03_evaluate_and_roi.py --ckpt <checkpoint.pt, or a folder with ppo_eco_safe_best.pt>
+                                        [--out <eval_bundle.json>]
 
 Computes:
   1. Full held-out test set benchmark (2,048 randomized real-factory episodes across Nov-Dec 2018).
@@ -10,7 +15,7 @@ Computes:
   3. Annual 4-crane Korean steelworks KEPCO ROI & CO2 reduction
      (real 0.4208 kgCO2/kWh emission factor & 8,320 KRW/kW·month peak demand ratchet).
   4. Dense 3D trajectories (10 Hz) for 4 canonical held-out scenarios for BOTH controllers,
-     plus NVIDIA Isaac Sim 5.0 RTX verification metadata when present.
+     plus Isaac Sim render metadata when present.
 """
 
 from __future__ import annotations
@@ -38,9 +43,10 @@ from steel_crane_env import EnvConfig, SteelCraneIsaacEnv
 FACTORY_NAME_KR = "광양 대우스틸 (DAEWOO Steel Co. Ltd, UCI #851)"
 
 
-def load_policy(ckpt_path: Path, device: torch.device) -> CraneActorCritic:
+def load_policy(ckpt_path: Path, device: torch.device) -> tuple[CraneActorCritic, dict]:
+    """Return the policy and the facts that identify it (stored in the bundle as "model")."""
     if not ckpt_path.exists():
-        raise FileNotFoundError(f"Missing trained Residual-PPO checkpoint: {ckpt_path}")
+        raise FileNotFoundError(f"Missing trained checkpoint: {ckpt_path}")
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
     policy = CraneActorCritic(
         obs_dim=SteelCraneIsaacEnv.OBS_DIM,
@@ -51,7 +57,7 @@ def load_policy(ckpt_path: Path, device: torch.device) -> CraneActorCritic:
     ).to(device)
     policy.load_state_dict(ckpt["state_dict"])
     policy.eval()
-    return policy
+    return policy, {k: ckpt.get(k) for k in ("iter", "total_steps", "width", "depth", "val_metrics")}
 
 
 @torch.inference_mode()
@@ -130,6 +136,12 @@ def benchmark_controller(
         "high_load_peak_excess_kw": round(safe_mean(peak_excess_kw, high_mask), 1),
         "high_load_p95_total_kw": round(safe_p95(env.ep_peak_total_kw, high_mask), 1),
         "maxload_peak_crane_kw": round(safe_mean(env.ep_peak_crane_kw, max_load_mask), 1),
+        # A breach rate alone flatters a controller that never finishes, so also report the runs that
+        # landed within the time limit, and those that did so without ever going over the cap.
+        "delivered_within_cap_pct": round(float((succ & ~breach).float().mean().item() * 100.0), 2),
+        "high_load_delivered_pct": round(safe_mean(succ.float() * 100.0, high_mask), 2),
+        "high_load_delivered_within_cap_pct": round(safe_mean((succ & ~breach).float() * 100.0, high_mask), 2),
+        "collision_count": int(coll.sum().item()),
     }
 
 
@@ -229,7 +241,7 @@ def rollout_scenario(
 
 
 def compute_annual_roi(bench_map: dict[str, dict], co2_kg_per_kwh: float) -> dict:
-    """Compute annual 4-crane KEPCO ROI comparing Industrial L-Path LQR PLC vs SteelCrane-ResidualPPO."""
+    """Compute annual 4-crane KEPCO ROI comparing Industrial L-Path LQR PLC vs SteelCrane PPO."""
     base = bench_map["safe_lqr"]
     rl = bench_map["ppo_eco_safe"]
 
@@ -300,18 +312,21 @@ def compute_annual_roi(bench_map: dict[str, dict], co2_kg_per_kwh: float) -> dic
     }
 
 
-def main(ckpt_dir: Path, gpu_util_report: dict | None = None) -> None:
-    OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+def main(ckpt: Path, out_file: Path, gpu_util_report: dict | None = None) -> None:
+    ckpt_file = ckpt / "ppo_eco_safe_best.pt" if ckpt.is_dir() else ckpt
+    ckpt_dir = ckpt_file.parent
+    out_file.parent.mkdir(parents=True, exist_ok=True)
     profiles_path = DATA_PROC_DIR / "factory_profiles.npz"
     eda = json.loads((DATA_PROC_DIR / "factory_eda.json").read_text(encoding="utf-8"))
     co2_kg_per_kwh = float(eda["dataset"]["co2_kg_per_kwh"])
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    print(f"Evaluating 2-way industrial benchmark on {device} using checkpoint in {ckpt_dir}")
+    print(f"Evaluating 2-way industrial benchmark on {device} using checkpoint {ckpt_file}")
 
+    policy, model = load_policy(ckpt_file, device)
     controllers = [
         ("safe_lqr", "Industrial L-Path LQR PLC (현장 표준)", SafeLPathPIDController(), False),
-        ("ppo_eco_safe", "SteelCrane-ResidualPPO (Isaac-DRL)", load_policy(ckpt_dir / "ppo_eco_safe_best.pt", device), True),
+        ("ppo_eco_safe", "SteelCrane PPO (우리 AI)", policy, True),
     ]
 
     benchmarks = []
@@ -325,7 +340,10 @@ def main(ckpt_dir: Path, gpu_util_report: dict | None = None) -> None:
             f"{label:38s} | succ={res['success_pct']:5.1f}% coll={res['collision_pct']:4.1f}% "
             f"t={res['mean_cycle_s']:5.2f}s sway={res['max_sway_deg']:4.2f}deg "
             f"pkCrane={res['peak_crane_kw']:5.1f}kW hiBreach={res['high_load_breach_pct']:5.1f}% "
-            f"hiP95={res['high_load_p95_total_kw']:5.1f}kW net={res['net_energy_kwh']:.3f}kWh"
+            f"hiP95={res['high_load_p95_total_kw']:5.1f}kW net={res['net_energy_kwh']:.3f}kWh\n"
+            f"{'':38s} | high load ({res['high_load_episodes']} runs): delivered={res['high_load_delivered_pct']:5.1f}% "
+            f"delivered within cap={res['high_load_delivered_within_cap_pct']:5.1f}% (all runs {res['delivered_within_cap_pct']:5.1f}%) "
+            f"| collisions={res['collision_count']}"
         )
 
     roi = compute_annual_roi(bench_map, co2_kg_per_kwh)
@@ -416,6 +434,8 @@ def main(ckpt_dir: Path, gpu_util_report: dict | None = None) -> None:
         if train_summary_path.exists()
         else {}
     )
+    if not train_summary:
+        print(f"[WARN] No training_summary.json next to {ckpt_file.name}: the page will not show a training GPU.")
 
     isaac_meta_path = ckpt_dir / "isaac_sim_verified.json"
     isaac_sim_meta = (
@@ -425,7 +445,7 @@ def main(ckpt_dir: Path, gpu_util_report: dict | None = None) -> None:
     )
     if isaac_sim_meta:
         print(
-            f"Loaded NVIDIA Isaac Sim verification metadata: {isaac_sim_meta.get('engine', 'Isaac Sim')} "
+            f"Loaded Isaac Sim render metadata: {isaac_sim_meta.get('engine', 'Isaac Sim')} "
             f"(LQR={isaac_sim_meta.get('frames_lqr', 0)}f, PPO={isaac_sim_meta.get('frames_ppo', 0)}f)"
         )
 
@@ -435,12 +455,12 @@ def main(ckpt_dir: Path, gpu_util_report: dict | None = None) -> None:
         "obstacles": OBSTACLES,
         "benchmarks": benchmarks,
         "roi": roi,
+        "model": model,
         "training_summary": train_summary,
         "isaac_sim_meta": isaac_sim_meta,
         "gpu_util_report": gpu_util_report or {},
         "scenarios": scenarios_out,
     }
-    out_file = OUTPUTS_DIR / "eval_bundle.json"
     out_file.write_text(json.dumps(bundle, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nSaved full evaluation + 3D trajectory bundle to {out_file} ({out_file.stat().st_size / 1024:.1f} KB)")
 
@@ -449,11 +469,14 @@ if __name__ == "__main__":
     import argparse
 
     p = argparse.ArgumentParser()
-    p.add_argument("--ckpt-dir", type=str, required=True)
+    p.add_argument("--ckpt", "--ckpt-dir", dest="ckpt", type=Path, required=True,
+                   help="Checkpoint file, or a folder that holds ppo_eco_safe_best.pt")
+    p.add_argument("--out", type=Path, default=OUTPUTS_DIR / "eval_bundle.json")
     p.add_argument("--gpu-util-pct", type=float, default=0.0)
     p.add_argument("--gpu-max-mib", type=int, default=0)
     args = p.parse_args()
     main(
-        Path(args.ckpt_dir),
+        args.ckpt,
+        args.out,
         gpu_util_report={"avg_util_pct": args.gpu_util_pct, "max_mem_mib": args.gpu_max_mib},
     )

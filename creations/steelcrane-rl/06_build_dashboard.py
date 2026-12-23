@@ -3,40 +3,47 @@
 Minimal 3-part layout:
   1. Slim Top Bar + 3 Big Hero KPI Cards
   2. Center Hero: Side-by-Side 3D Simulation (Overhead Top-Down Default View + Intuitive Turntable Drag
-     + NVIDIA Isaac Sim 5.0 RTX Tab) + Compact 3-Column Live Telemetry Strip (Power, Sway, Polar Radar)
-  3. Bottom Compact 5-Row Comparison Table ONLY (Zero ROI simulator, zero EDA/prose clutter)
+     + NVIDIA Isaac Sim video tab) + Compact 3-Column Live Telemetry Strip (Power, Sway, Polar Radar)
+  3. Bottom Compact Comparison Table ONLY (Zero ROI simulator, zero EDA/prose clutter)
+
+Usage:
+  python -X utf8 06_build_dashboard.py [--eval-bundle <eval_bundle.json>] [--isaac-dir <folder>] [--output <html>]
+  python -X utf8 06_build_dashboard.py --mock-test
+
+The page itself needs no other file. Only the Isaac Sim videos stay separate, in isaac_video/ next to
+index.html, and the browser loads them when their tab is opened.
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
+import hashlib
 import json
 import math
 import re
+import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from config import (
-    ANIM_DIR,
     BRIDGE_Z,
     COIL_LENGTH,
     COIL_RADIUS,
     HALL_X,
     HALL_Y,
+    MAX_STEPS,
     OBSTACLES,
     OUTPUTS_DIR,
     PLANT_PEAK_CAP_KW,
     PROJECT_DIR,
+    SIM_DT,
 )
 
-# Minimal valid 1x1 GIF89a & 1x1 PNG used ONLY during `--mock-test` to verify base64 RTX embedding
-_TINY_GIF_BYTES = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
-_TINY_PNG_BYTES = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-)
+ISAAC_MEDIA = "isaac_video"  # folder next to the page, from which the browser loads the videos
+ISAAC_FILES = ("isaac_lqr.mp4", "isaac_ppo.mp4", "isaac_lqr.jpg", "isaac_ppo.jpg", "render_meta.json")
 
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
@@ -138,6 +145,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   @media (max-width: 840px) { .hero-grid { grid-template-columns: 1fr; } }
   .kpi-card {
+    --accent: var(--cyan);
     background: linear-gradient(180deg, rgba(17, 28, 52, 0.88), rgba(12, 20, 38, 0.96));
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -150,16 +158,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     position: absolute;
     left: 0; right: 0; top: 0;
     height: 3px;
-    background: var(--cyan);
+    background: var(--accent);
   }
-  .kpi-card.green::before { background: var(--green); }
-  .kpi-card.amber::before { background: var(--amber); }
+  .kpi-card.green { --accent: var(--green); }
+  .kpi-card.amber { --accent: var(--amber); }
+  .kpi-card.red { --accent: #f87171; }
+  .kpi-card.flat { --accent: var(--muted); }
   .kpi-label {
     font-size: 12.5px;
     font-weight: 700;
     color: var(--muted);
   }
   .kpi-value {
+    color: var(--accent);
     font-size: clamp(24px, 2.5vw, 31px);
     font-weight: 800;
     letter-spacing: -0.03em;
@@ -179,10 +190,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     grid-template-columns: minmax(0, 2.08fr) minmax(320px, 1fr);
     gap: 14px;
     align-items: stretch;
+    /* Both columns share one height: what the window leaves below the KPI cards, within limits.
+       The 3D views and the graphs stretch to it, so the playback bar stays on a 1080p screen. */
+    min-height: clamp(700px, calc(100vh - 240px), 806px);
     margin-bottom: 16px;
   }
   @media (max-width: 1120px) {
-    .cockpit-grid { grid-template-columns: 1fr; }
+    .cockpit-grid { grid-template-columns: 1fr; min-height: 0; }
+  }
+  .stage-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
   .stage-shell {
     background: var(--surface);
@@ -253,10 +272,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     color: var(--cyan);
     border-color: var(--cyan);
   }
+  .scenario-pills.single .pill-btn:not(.active) { display: none; }
   .hidden { display: none !important; }
 
   /* Side-by-Side 3D Viewports */
   .sim-grid {
+    flex: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
@@ -264,6 +285,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   @media (max-width: 900px) { .sim-grid { grid-template-columns: 1fr; } }
   .viewport {
     position: relative;
+    display: flex;
+    flex-direction: column;
     background: #060b16;
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -296,7 +319,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .vp-cycle.ours { background: rgba(34, 211, 238, 0.14); color: var(--cyan); }
   .vp-canvas {
     width: 100%;
-    height: 440px;
+    flex: 1 1 440px;
+    min-height: 440px;
     display: block;
     cursor: grab;
     touch-action: none;
@@ -341,6 +365,41 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: rgba(6, 11, 22, 0.62);
     padding: 2px 8px;
     border-radius: 999px;
+  }
+
+  /* Isaac Sim videos: the same two panels, with a square video in place of the canvas */
+  .vp-video, .vp-note, .isaac-caption { display: none; }
+  .isaac .vp-canvas, .isaac .vp-hint, .isaac #btn-reset-cam { display: none; }
+  .isaac .vp-video {
+    display: block;
+    width: 100%;
+    flex: 1 1 auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    object-position: bottom;
+    margin-top: 72px;  /* room for the labels, so that they never cover the crane */
+  }
+  .isaac .vp-status { background-color: rgba(6, 11, 22, 0.82); }
+  .isaac .vp-note.show {
+    display: block;
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(6, 11, 22, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    font-size: 15px;
+    font-weight: 800;
+    text-align: center;
+  }
+  .isaac .vp-note.failed { background: rgba(127, 29, 29, 0.92); border-color: #ef4444; }
+  .isaac .isaac-caption {
+    display: block;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--muted);
   }
 
   /* Simple Playback Bar */
@@ -419,39 +478,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .scope-tag.green { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
   .scope-canvas {
     width: 100%;
-    flex: 1;
+    flex: 1 1 156px;
     min-height: 148px;
-    height: 156px;
     display: block;
     border-radius: 10px;
     background: #070d1b;
   }
 
-  /* RTX Tab Panel */
+  /* Isaac Sim tab while there is no video */
   .rtx-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     background: #060b16;
     border: 1px solid rgba(118, 185, 0, 0.36);
     border-radius: 14px;
     padding: 14px;
-  }
-  .rtx-img {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-height: 520px;
-    object-fit: contain;
-    border-radius: 10px;
-    background: #04070f;
-  }
-  .rtx-caption {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-    font-size: 12.5px;
-    color: var(--muted);
   }
   .rtx-empty {
     padding: 40px 20px;
@@ -466,7 +509,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     margin-bottom: 6px;
   }
 
-  /* 3. Bottom Compact 5-Row Comparison Table ONLY */
+  /* 3. Bottom Compact Comparison Table ONLY */
   .table-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -501,7 +544,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   tr:last-child td { border-bottom: none; }
   td.ours-val { font-weight: 800; color: var(--text); }
   td.good { font-weight: 800; color: var(--green); }
+  td.bad { font-weight: 800; color: #f87171; }
   td.neutral { font-weight: 700; color: var(--muted); }
+  td .note { margin-left: 8px; font-size: 12.5px; color: var(--muted); }
+  @media (max-width: 600px) {
+    .table-card { padding: 16px 12px; }
+    table { font-size: 13px; }
+    th, td { padding: 10px 5px; }
+    th:not(:first-child), td:not(:first-child) { white-space: nowrap; }
+    td .note { display: block; margin-left: 0; }
+  }
 </style>
 </head>
 <body>
@@ -516,9 +568,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <p>광양 대우스틸 (DAEWOO Steel Co. Ltd., UCI #851) 3D 크레인 강화학습</p>
       </div>
     </div>
-    <div class="gpu-badge">
+    <div class="gpu-badge hidden" id="gpu-badge">
       <span class="gpu-dot"></span>
-      <span id="gpu-badge-text">NVIDIA RTX GPU</span>
+      <span id="gpu-badge-text"></span>
     </div>
   </header>
 
@@ -530,13 +582,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="stage-topbar">
         <div class="seg-tabs">
           <button class="seg-btn active" id="tab-sim">실시간 3D 좌우 비교</button>
-          <button class="seg-btn rtx" id="tab-rtx">NVIDIA Isaac Sim 5.0 RTX 실사 렌더링</button>
+          <button class="seg-btn rtx" id="tab-rtx">NVIDIA Isaac Sim 영상</button>
         </div>
         <div class="scenario-pills" id="scenario-pills"></div>
       </div>
 
-      <!-- TAB A: INTERACTIVE 3D SIDE-BY-SIDE -->
-      <div id="panel-sim">
+      <!-- BOTH TABS: the same two panels show the interactive 3D scene or the Isaac Sim videos -->
+      <div id="panel-sim" class="stage-panel">
         <div class="sim-grid">
           <div class="viewport" id="wrap-left">
             <div class="vp-head">
@@ -544,8 +596,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <span class="vp-cycle base" id="left-cycle-pill">--초</span>
             </div>
             <canvas id="canvas-left" class="vp-canvas"></canvas>
+            <video id="video-left" class="vp-video" muted playsinline preload="auto" aria-label="Isaac Sim으로 그린 기존 표준 LQR의 이송"></video>
             <div class="vp-overlay" id="hud-left"></div>
             <div class="vp-status" id="badge-left">안전 이송 중</div>
+            <div class="vp-note" id="note-left"></div>
             <div class="vp-hint">드래그 회전 · 휠 확대</div>
           </div>
 
@@ -555,11 +609,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <span class="vp-cycle ours" id="right-cycle-pill">--초</span>
             </div>
             <canvas id="canvas-right" class="vp-canvas"></canvas>
+            <video id="video-right" class="vp-video" muted playsinline preload="auto" aria-label="Isaac Sim으로 그린 강화학습 AI의 이송"></video>
             <div class="vp-overlay" id="hud-right"></div>
             <div class="vp-status" id="badge-right">안전 이송 중</div>
+            <div class="vp-note" id="note-right"></div>
             <div class="vp-hint">좌우 동시 시점 회전</div>
           </div>
         </div>
+
+        <p class="isaac-caption" id="isaac-caption"></p>
 
         <div class="playbar">
           <button id="btn-play" class="ctrl-btn primary">⏸ 일시정지</button>
@@ -570,9 +628,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- TAB B: NVIDIA ISAAC SIM 5.0 RTX RENDER -->
-      <div id="panel-rtx" class="hidden">
-        <div class="rtx-panel" id="rtx-stage-body"></div>
+      <!-- ISAAC SIM TAB while there is no video -->
+      <div id="panel-rtx" class="stage-panel hidden">
+        <div class="rtx-panel">
+          <div class="rtx-empty"><strong>Isaac Sim 영상 준비 중</strong></div>
+        </div>
       </div>
     </div>
 
@@ -602,7 +662,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </aside>
   </section>
 
-  <!-- 3. BOTTOM COMPACT 5-ROW COMPARISON TABLE ONLY -->
+  <!-- 3. BOTTOM COMPACT COMPARISON TABLE ONLY -->
   <section class="table-card">
     <h2 class="card-title">핵심 성능 비교 (광양 대우스틸 미학습 11월–12월 2,048회)</h2>
     <table id="summary-table"></table>
@@ -618,17 +678,17 @@ const CTRL_OURS = 'ppo_eco_safe';
 const HALL = APP_DATA.hall;
 const OBS = APP_DATA.eval.obstacles || [];
 const PEAK_CAP = Number(APP_DATA.eval.peak_cap_kw || 500.0);
+const LIMIT_S = Math.round(APP_DATA.eval.time_limit_s);
 
 const SCENARIO_KO = {
   maximum_onpeak: '주간 최대부하 385kW · 20톤',
-  medium_midpeak: '주간 중간부하 199kW · 15톤',
+  medium_midpeak: '중간부하 199kW · 15톤',
 };
 
-const RAW_SCENARIOS = APP_DATA.eval.scenarios || [];
-const CLEAN_SCENARIOS = (() => {
-  const daytime = RAW_SCENARIOS.filter(s => s.id === 'maximum_onpeak' || s.id === 'medium_midpeak');
-  return daytime.length ? daytime : RAW_SCENARIOS;
-})();
+const CLEAN_SCENARIOS = APP_DATA.eval.scenarios || [];
+const CLIP = APP_DATA.isaac_clip;  // the two Isaac Sim videos, or null while there is no render
+const SIM_FPS = 10;                // trajectory frames per second of simulation time
+const PLAY_SPEED = 1.2;            // both tabs play 1.2 times faster than simulation time
 
 let curScIdx = 0;
 let playing = true;
@@ -932,28 +992,31 @@ function draw3DStage(canvas, scenario, traj, frameIdx, accentHex, nowSec) {
 // ============================================================
 // SIMPLE 2-LINE OVERLAY + COMPACT 3-COLUMN LIVE SCOPES
 // ============================================================
-function updateHud(hudEl, badgeEl, wrapEl, fr, isOurs) {
+function updateHud(hudEl, badgeEl, wrapEl, traj, frameIdx, isOurs) {
+  const last = traj.frames.length - 1;
+  const fr = traj.frames[Math.min(frameIdx, last)];
   const breached = fr.total_kw > PEAK_CAP;
   let statusTxt = '안전 이송 중';
   let col = isOurs ? '#22d3ee' : '#f59e0b';
   if (fr.collided) { statusTxt = '충돌 위험!'; col = '#ef4444'; }
   else if (fr.done) { statusTxt = '착지 완료 ✓'; col = '#22c55e'; }
+  else if (!traj.summary.success && frameIdx >= last) { statusTxt = `${LIMIT_S}초 안에 미완료`; col = '#ef4444'; }
   else if (breached) { statusTxt = '피크 초과!'; col = '#ef4444'; }
 
   badgeEl.textContent = statusTxt;
   badgeEl.style.color = col;
   badgeEl.style.borderColor = col;
-  badgeEl.style.background = col + '22';
+  badgeEl.style.backgroundImage = `linear-gradient(${col}22, ${col}22)`;
 
   if (breached || fr.collided) wrapEl.classList.add('breach');
   else wrapEl.classList.remove('breach');
 
   const pwrColor = breached ? '#f87171' : '#4ade80';
   const swColor = fr.sway_deg > 9.0 ? '#fbbf24' : '#f8fafc';
-  hudEl.innerHTML = `
-    <div><span class="lbl">공장 전력:</span><span style="color:${pwrColor}">${Math.round(fr.total_kw)} / ${Math.round(PEAK_CAP)} kW</span></div>
-    <div><span class="lbl">코일 흔들림:</span><span style="color:${swColor}">${fr.sway_deg.toFixed(1)}°</span></div>
-  `;
+  const power = `<div><span class="lbl">공장 전력:</span><span style="color:${pwrColor}">${Math.round(fr.total_kw)} / ${Math.round(PEAK_CAP)} kW</span></div>`;
+  hudEl.innerHTML = activeTab === 'rtx'
+    ? `<div><span class="lbl">시간:</span>${fr.t.toFixed(1)}초</div>${power}`
+    : `${power}<div><span class="lbl">코일 흔들림:</span><span style="color:${swColor}">${fr.sway_deg.toFixed(1)}°</span></div>`;
 }
 
 function drawLiveScopes(frameIdx) {
@@ -1099,73 +1162,131 @@ function drawLiveScopes(frameIdx) {
 }
 
 // ============================================================
-// NVIDIA ISAAC SIM 5.0 RTX TAB
+// ISAAC SIM TAB: two videos on the same clock as the labels and the graphs (video time is simulation time)
 // ============================================================
-function renderRTXTab() {
-  const rtx = APP_DATA.isaac_rtx || {};
-  const meta = rtx.meta || APP_DATA.eval.isaac_sim_meta || {};
-  const body = document.getElementById('rtx-stage-body');
+const VIDEOS = ['video-left', 'video-right'].map(id => document.getElementById(id));
+const HALF_VIDEO_FRAME = 0.025;  // aim at the middle of a video frame (20 per second), not at its edge
 
-  const media = [];
-  if (rtx.gif_data_uri) media.push({ label: 'RTX 애니메이션', src: rtx.gif_data_uri });
-  if (rtx.keyframe_mid_data_uri) media.push({ label: '고해상도 정지 화질', src: rtx.keyframe_mid_data_uri });
+function openClip() {
+  setScene(CLEAN_SCENARIOS.findIndex(sc => sc.id === CLIP.scene));
+  CLIP.videos.forEach((file, i) => {
+    if (VIDEOS[i].src) return;
+    VIDEOS[i].poster = file.still;
+    VIDEOS[i].defaultPlaybackRate = PLAY_SPEED;
+    VIDEOS[i].src = file.video;
+  });
+  setPlaying(true);
+  runVideos(0, true, 0);  // still inside the click, because a phone only starts a video on a touch
+}
 
-  if (!media.length) {
-    body.innerHTML = `
-      <div class="rtx-empty">
-        <strong>학교 서버 RTX 렌더링 대기/미포함</strong>
-        <p>NVIDIA Isaac Sim 5.0 실사 RTX 영상이 포함되면 이 탭에 자동 표시됩니다. <b>실시간 3D 좌우 비교</b> 탭에서 즉시 인터랙티브 시뮬레이션을 확인하세요.</p>
-      </div>
-    `;
-    return false;
+// Moves both videos and returns the new time of the page. While they run, the page takes its time from the first one,
+// so labels and graphs always fit the picture, and the other one catches up by running a little faster or slower.
+// After a jump (bar, restart, replay) the videos go to the time of the page.
+function runVideos(t, run, dt) {
+  const usable = VIDEOS.filter(v => !v.error);
+  const running = usable.filter(v => !(v.ended || t >= v.duration));  // a shorter video holds its last frame
+  const waiting = running.filter(v => v.seeking || v.readyState < 3);
+  const first = run && !waiting.length ? running[0] : undefined;
+  if (first && Math.abs(first.currentTime - t) < 0.5) t = first.currentTime;
+  for (const v of usable) {
+    const moving = run && running.includes(v);
+    const goal = moving ? t : Math.min(t + HALF_VIDEO_FRAME, v.duration - HALF_VIDEO_FRAME);
+    const off = v.currentTime - goal;
+    if (Math.abs(off) <= (moving ? 0.5 : 0.03)) {
+      v.asked = null;
+      v.playbackRate = PLAY_SPEED * (off > 0.04 ? 0.9 : off < -0.04 ? 1.1 : 1);
+    } else if (!v.seeking && goal >= 0) {  // not while the length is unknown
+      if (v.asked === goal) return v.currentTime;  // cannot jump (server without byte ranges): stay with the picture
+      v.asked = v.currentTime = goal;
+    }
+    if (moving && (!waiting.length || waiting.includes(v))) {
+      if (v.paused) v.play().catch(e => { if (e.name === 'NotAllowedError') setPlaying(false); });
+    } else if (!v.paused) v.pause();
   }
+  return run && !running.length ? t + dt * PLAY_SPEED : t;
+}
 
-  const sc = meta.scenario || {};
-  const scInfo = sc.date
-    ? `광양 대우스틸 ${sc.date} · ${Math.round(sc.base_power_kw || 385)}kW · ${Math.round((sc.coil_mass_kg || 20000) / 1000)}톤 코일`
-    : '광양 대우스틸 주간 최대부하 385kW · 20톤 코일';
-  const toggleHtml = media.length > 1
-    ? `<div class="scenario-pills" id="rtx-media-btns">${media.map((m, i) => `<button class="pill-btn ${i === 0 ? 'active' : ''}" data-mi="${i}">${m.label}</button>`).join('')}</div>`
-    : '';
-
-  body.innerHTML = `
-    <img id="rtx-main-img" class="rtx-img" src="${media[0].src}" alt="NVIDIA Isaac Sim 5.0 RTX 실사 렌더링" />
-    <div class="rtx-caption">
-      <span><strong style="color:#bef264;">NVIDIA Isaac Sim 5.0 · RayTracedLighting</strong> · ${scInfo}</span>
-      ${toggleHtml}
-    </div>
-  `;
-
-  if (media.length > 1) {
-    const btns = document.querySelectorAll('#rtx-media-btns .pill-btn');
-    const img = document.getElementById('rtx-main-img');
-    btns.forEach(b => {
-      b.onclick = () => {
-        const i = Number(b.dataset.mi);
-        if (img && media[i]) img.src = media[i].src;
-        btns.forEach((el, j) => el.classList.toggle('active', j === i));
-      };
-    });
-  }
-  return true;
+function updateNote(noteEl, video, traj, frameIdx) {
+  const missed = !traj.summary.success && frameIdx >= traj.frames.length - 1;
+  noteEl.textContent = video.error ? '영상을 불러오지 못했습니다'
+    : !(video.duration > 0) ? '영상 불러오는 중'
+    : missed ? `${LIMIT_S}초 안에 도착하지 못했습니다` : '';
+  noteEl.classList.toggle('show', noteEl.textContent !== '');
+  noteEl.classList.toggle('failed', missed && !video.error);
 }
 
 // ============================================================
-// INIT MINIMAL UI (3 KPI + STAGE + 3 SCOPES + 5-ROW TABLE ONLY)
+// BETTER OR WORSE: every sign and colour in the cards and the table comes from here
+// ============================================================
+const UNITS = {
+  percent: { digits: 1, unit: '%', diffUnit: '%p' },
+  seconds: { digits: 1, unit: '초', diffUnit: '%', relative: true },
+  degrees: { digits: 1, unit: '°', diffUnit: '%', relative: true },
+  count: { digits: 0, unit: '회', diffUnit: '회' },
+  power: { digits: 0, unit: ' kW', diffUnit: ' kW' },
+};
+
+function compare(base, ours, better, unitKey) {
+  const u = UNITS[unitKey];
+  const show = v => v.toFixed(u.digits) + u.unit;
+  const diff = u.relative ? ((ours - base) / base) * 100.0 : ours - base;
+  if (show(base) === show(ours)) return { base: show(base), ours: show(ours), diff: '차이 없음', cls: 'neutral' };
+  const improved = better === 'higher' ? ours > base : ours < base;
+  return {
+    base: show(base),
+    ours: show(ours),
+    diff: `${diff > 0 ? '+' : ''}${diff.toFixed(u.digits)}${u.diffUnit}`,
+    cls: improved ? 'good' : 'bad',
+  };
+}
+
+function kpiCard(c, accent, label, value, sub) {
+  const tone = { good: accent, bad: 'red', neutral: 'flat' }[c.cls];
+  return `
+    <div class="kpi-card ${tone}">
+      <div class="kpi-label">${label}</div>
+      <div class="kpi-value">${value}</div>
+      <div class="kpi-sub">${sub}</div>
+    </div>`;
+}
+
+// ============================================================
+// INIT MINIMAL UI (3 KPI + STAGE + 3 SCOPES + COMPACT TABLE ONLY)
 // ============================================================
 function setTab(mode) {
   activeTab = mode;
+  const showVideos = mode === 'rtx' && CLIP !== null;
+  const showEmpty = mode === 'rtx' && CLIP === null;
   document.getElementById('tab-sim').classList.toggle('active', mode === 'sim');
   document.getElementById('tab-rtx').classList.toggle('active', mode === 'rtx');
-  document.getElementById('panel-sim').classList.toggle('hidden', mode !== 'sim');
-  document.getElementById('panel-rtx').classList.toggle('hidden', mode !== 'rtx');
-  document.getElementById('scenario-pills').classList.toggle('hidden', mode !== 'sim');
+  document.getElementById('panel-sim').classList.toggle('hidden', showEmpty);
+  document.getElementById('panel-sim').classList.toggle('isaac', showVideos);
+  document.getElementById('panel-rtx').classList.toggle('hidden', !showEmpty);
+  document.getElementById('scenario-pills').classList.toggle('hidden', showEmpty);
+  document.getElementById('scenario-pills').classList.toggle('single', showVideos);  // the videos show one scene
+  if (showVideos) openClip();
+  else VIDEOS.forEach(v => v.pause());
+}
+
+function setScene(idx) {
+  curScIdx = idx;
+  playFrameFloat = 0;
+  document.getElementById('scenario-pills').querySelectorAll('.pill-btn').forEach((el, j) => el.classList.toggle('active', j === idx));
+  syncScenarioMeta();
+}
+
+function setPlaying(on) {
+  playing = on;
+  document.getElementById('btn-play').textContent = on ? '⏸ 일시정지' : '▶ 재생';
+}
+
+function cycleText(summary) {
+  return summary.success ? `${summary.cycle_s.toFixed(1)}초` : `${LIMIT_S}초 안에 미완료`;
 }
 
 function syncScenarioMeta() {
-  const lt = getLeftTraj(), rt = getRightTraj();
-  document.getElementById('left-cycle-pill').textContent = `${lt.summary.cycle_s.toFixed(1)}초`;
-  document.getElementById('right-cycle-pill').textContent = `${rt.summary.cycle_s.toFixed(1)}초`;
+  document.getElementById('left-cycle-pill').textContent = cycleText(getLeftTraj().summary);
+  document.getElementById('right-cycle-pill').textContent = cycleText(getRightTraj().summary);
   document.getElementById('scrubber').max = String(getMaxFrames() - 1);
 }
 
@@ -1173,61 +1294,48 @@ function initUI() {
   const { base, rl } = getBenchPair();
   const ts = APP_DATA.eval.training_summary || {};
 
-  const rawGpu = ts.gpu_name || 'RTX 6000 Ada 48GB';
-  document.getElementById('gpu-badge-text').textContent = rawGpu.replace('NVIDIA GeForce ', 'NVIDIA ').replace(' Generation', '');
+  // The training GPU comes from the evaluation data; without it there is no badge
+  if (ts.gpu_name) {
+    document.getElementById('gpu-badge-text').textContent = ts.gpu_name.replace('NVIDIA GeForce ', 'NVIDIA ').replace(' Generation', '');
+    document.getElementById('gpu-badge').classList.remove('hidden');
+  }
 
-  const cycleRedPct = ((base.mean_cycle_s - rl.mean_cycle_s) / Math.max(0.01, base.mean_cycle_s)) * 100.0;
-  const swayRedPct = ((base.max_sway_deg - rl.max_sway_deg) / Math.max(0.01, base.max_sway_deg)) * 100.0;
-  const baseEx = Number(base.high_load_peak_excess_kw || 0);
-  const rlEx = Number(rl.high_load_peak_excess_kw || 0);
-  const excessDropPct = baseEx > 0.01 ? ((baseEx - rlEx) / baseEx) * 100.0 : 0.0;
-  const baseP95 = Number(base.p95_peak_total_kw ?? base.high_load_p95_total_kw ?? 0);
-  const rlP95 = Number(rl.p95_peak_total_kw ?? rl.high_load_p95_total_kw ?? 0);
-  const p95Drop = Math.max(0, baseP95 - rlP95);
-  const breachDropPp = base.high_load_breach_pct - rl.high_load_breach_pct;
-  const safeNoCollPct = 100.0 - rl.collision_pct;
-  const baseNoCollPct = 100.0 - base.collision_pct;
+  const cmp = (key, better, unitKey) => compare(base[key], rl[key], better, unitKey);
+  const time = cmp('mean_cycle_s', 'lower', 'seconds');
+  const sway = cmp('max_sway_deg', 'lower', 'degrees');
+  const collisions = cmp('collision_count', 'lower', 'count');
+  const highDone = cmp('high_load_delivered_pct', 'higher', 'percent');
+  const highBreach = cmp('high_load_breach_pct', 'lower', 'percent');
+  const highBoth = cmp('high_load_delivered_within_cap_pct', 'higher', 'percent');
+  const arrow = c => `${c.base} → ${c.ours}`.replaceAll('100.0%', '100%');
+  const word = (c, good, bad, same) => ({ good, bad, neutral: same })[c.cls];
 
   // 1) 3 BIG HERO KPI CARDS
-  const peakSub = baseEx > 0.1
-    ? `피크 초과량 -${excessDropPct.toFixed(1)}% · P95 ${Math.round(baseP95)} → ${Math.round(rlP95)} kW`
-    : `P95 공장 피크 ${Math.round(baseP95)} → ${Math.round(rlP95)} kW`;
-
-  document.getElementById('hero-kpis').innerHTML = `
-    <div class="kpi-card">
-      <div class="kpi-label">이송 시간 단축</div>
-      <div class="kpi-value" style="color:var(--cyan)">-${cycleRedPct.toFixed(1)}%</div>
-      <div class="kpi-sub">${base.mean_cycle_s.toFixed(1)}초 → ${rl.mean_cycle_s.toFixed(1)}초</div>
-    </div>
-    <div class="kpi-card green">
-      <div class="kpi-label">고부하 피크 초과율 감소</div>
-      <div class="kpi-value" style="color:var(--green)">${base.high_load_breach_pct.toFixed(1)}% → ${rl.high_load_breach_pct.toFixed(1)}%</div>
-      <div class="kpi-sub">${peakSub}</div>
-    </div>
-    <div class="kpi-card amber">
-      <div class="kpi-label">최대 흔들림 억제</div>
-      <div class="kpi-value" style="color:var(--amber)">${base.max_sway_deg.toFixed(1)}° → ${rl.max_sway_deg.toFixed(1)}°</div>
-      <div class="kpi-sub">흔들림 -${swayRedPct.toFixed(1)}% · 무충돌 ${safeNoCollPct.toFixed(1)}%</div>
-    </div>
-  `;
+  document.getElementById('hero-kpis').innerHTML = [
+    kpiCard(time, 'cyan', word(time, '이송 시간 단축', '이송 시간 증가', '이송 시간'), time.diff, arrow(time)),
+    kpiCard(highBoth, 'green', `고부하에서 제시간에 ${PEAK_CAP}kW 안 넘기고 이송 완료`, arrow(highBoth),
+      `피크 초과율 ${arrow(highBreach)} · ${LIMIT_S}초 안 이송 완료 ${arrow(highDone)}`),
+    kpiCard(sway, 'amber', word(sway, '최대 흔들림 억제', '최대 흔들림 증가', '최대 흔들림'), arrow(sway),
+      `흔들림 ${sway.diff} · 충돌 ${arrow(collisions)}`),
+  ].join('');
 
   // 2) TABS & SCENARIO PILLS
-  const hasRTX = renderRTXTab();
-  document.getElementById('tab-sim').onclick = () => setTab('sim');
-  document.getElementById('tab-rtx').onclick = () => setTab('rtx');
-  setTab(hasRTX ? 'rtx' : 'sim');
+  if (CLIP) {
+    document.getElementById('isaac-caption').textContent =
+      `움직임은 자체 PyTorch 시뮬레이터로 계산했고, 화면은 NVIDIA Isaac Sim ${CLIP.version}으로 그렸습니다. `
+      + '설비 모양과 배경은 이해를 돕기 위해 꾸민 것입니다.';
+  }
+  for (const mode of ['sim', 'rtx']) {
+    document.getElementById(`tab-${mode}`).onclick = () => { if (activeTab !== mode) setTab(mode); };
+  }
+  setTab('sim');  // the page always opens on the 3D comparison; the videos load when their tab is opened
 
   const pillBox = document.getElementById('scenario-pills');
   CLEAN_SCENARIOS.forEach((sc, idx) => {
     const b = document.createElement('button');
     b.className = 'pill-btn' + (idx === 0 ? ' active' : '');
     b.textContent = SCENARIO_KO[sc.id] || sc.short_title;
-    b.onclick = () => {
-      curScIdx = idx;
-      playFrameFloat = 0;
-      pillBox.querySelectorAll('.pill-btn').forEach((el, j) => el.classList.toggle('active', j === idx));
-      syncScenarioMeta();
-    };
+    b.onclick = () => setScene(idx);
     pillBox.appendChild(b);
   });
 
@@ -1250,14 +1358,10 @@ function initUI() {
     }, { passive: false });
   }
 
-  document.getElementById('btn-play').onclick = () => {
-    playing = !playing;
-    document.getElementById('btn-play').textContent = playing ? '⏸ 일시정지' : '▶ 재생';
-  };
+  document.getElementById('btn-play').onclick = () => setPlaying(!playing);
   document.getElementById('btn-restart').onclick = () => {
     playFrameFloat = 0;
-    playing = true;
-    document.getElementById('btn-play').textContent = '⏸ 일시정지';
+    setPlaying(true);
   };
   document.getElementById('btn-reset-cam').onclick = () => {
     cam.yaw = DEFAULT_CAM.yaw;
@@ -1266,54 +1370,37 @@ function initUI() {
   };
   document.getElementById('scrubber').oninput = e => {
     playFrameFloat = Number(e.target.value);
-    playing = false;
-    document.getElementById('btn-play').textContent = '▶ 재생';
+    setPlaying(false);
   };
 
-  // 3) BOTTOM COMPACT 5-ROW COMPARISON TABLE ONLY
-  const succDelta = rl.success_pct - base.success_pct;
-  const fmtSigned = (v, d) => `${v >= 0 ? '+' : ''}${v.toFixed(d)}`;
-
+  // 3) BOTTOM COMPACT COMPARISON TABLE ONLY
+  const rows = [
+    [`이송 완료율 (${LIMIT_S}초 안 정밀 착지)`, cmp('success_pct', 'higher', 'percent')],
+    ['장애물 충돌', collisions],
+    [`평균 1회 이송 시간<span class="note">못 끝낸 이송은 ${LIMIT_S}초로 계산</span>`, time],
+    ['최대 코일 흔들림<span class="note">이송마다 잰 최댓값의 평균</span>', sway],
+    [`고부하 이송 완료율<span class="note">공장 전력 320kW 이상 ${base.high_load_episodes}회</span>`, highDone],
+    [`고부하 ${PEAK_CAP}kW 초과율`, highBreach],
+    [`제시간에 ${PEAK_CAP}kW 안 넘기고 이송 완료 (고부하)`, highBoth],
+    [`제시간에 ${PEAK_CAP}kW 안 넘기고 이송 완료 (전체)`, cmp('delivered_within_cap_pct', 'higher', 'percent')],
+    ['공장 총전력 P95 (전체)<span class="note">이송마다 잰 최댓값 기준</span>', cmp('p95_peak_total_kw', 'lower', 'power')],
+  ];
   document.getElementById('summary-table').innerHTML = `
     <thead>
       <tr>
         <th>지표</th>
         <th>기존 LQR</th>
         <th class="ours-col">우리 AI</th>
-        <th>개선</th>
+        <th>차이</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody>${rows.map(([label, c]) => `
       <tr>
-        <td>정밀 착지 성공률</td>
-        <td>${base.success_pct.toFixed(1)}%</td>
-        <td class="ours-val">${rl.success_pct.toFixed(1)}%</td>
-        <td class="neutral">${fmtSigned(succDelta, 1)}%p</td>
-      </tr>
-      <tr>
-        <td>장애물 무충돌 안전율</td>
-        <td>${baseNoCollPct.toFixed(1)}%</td>
-        <td class="ours-val">${safeNoCollPct.toFixed(1)}%</td>
-        <td class="good">무충돌 유지</td>
-      </tr>
-      <tr>
-        <td>평균 1회 이송 시간</td>
-        <td>${base.mean_cycle_s.toFixed(1)}초</td>
-        <td class="ours-val">${rl.mean_cycle_s.toFixed(1)}초</td>
-        <td class="good">-${cycleRedPct.toFixed(1)}%</td>
-      </tr>
-      <tr>
-        <td>최대 코일 흔들림</td>
-        <td>${base.max_sway_deg.toFixed(1)}°</td>
-        <td class="ours-val">${rl.max_sway_deg.toFixed(1)}°</td>
-        <td class="good">-${swayRedPct.toFixed(1)}%</td>
-      </tr>
-      <tr>
-        <td>고부하 피크 초과율 · P95 총전력</td>
-        <td>${base.high_load_breach_pct.toFixed(1)}% · ${Math.round(baseP95)} kW</td>
-        <td class="ours-val">${rl.high_load_breach_pct.toFixed(1)}% · ${Math.round(rlP95)} kW</td>
-        <td class="good">-${breachDropPp.toFixed(1)}%p · -${p95Drop.toFixed(1)} kW</td>
-      </tr>
+        <td>${label}</td>
+        <td>${c.base}</td>
+        <td class="ours-val">${c.ours}</td>
+        <td class="${c.cls}">${c.diff}</td>
+      </tr>`).join('')}
     </tbody>
   `;
 
@@ -1327,10 +1414,10 @@ function tick(ts) {
   lastTs = ts;
 
   const maxF = getMaxFrames();
-  if (playing && activeTab === 'sim') {
-    playFrameFloat += dt * 12.0;
-    if (playFrameFloat >= maxF + 18) playFrameFloat = 0;
-  }
+  const showVideos = activeTab === 'rtx' && CLIP !== null;
+  if (showVideos) playFrameFloat = runVideos(playFrameFloat / SIM_FPS, playing, dt) * SIM_FPS;
+  else if (playing && activeTab === 'sim') playFrameFloat += dt * SIM_FPS * PLAY_SPEED;
+  if (playing && playFrameFloat >= maxF + (showVideos ? 36 : 18)) playFrameFloat = 0;  // short stop, then replay
   const idx = Math.min(Math.floor(playFrameFloat), maxF - 1);
   document.getElementById('scrubber').value = String(idx);
 
@@ -1345,8 +1432,14 @@ function tick(ts) {
     const nowSec = ts / 1000.0;
     draw3DStage(document.getElementById('canvas-left'), sc, lt, idx, '#f59e0b', nowSec);
     draw3DStage(document.getElementById('canvas-right'), sc, rt, idx, '#22d3ee', nowSec);
-    updateHud(document.getElementById('hud-left'), document.getElementById('badge-left'), document.getElementById('wrap-left'), lf, false);
-    updateHud(document.getElementById('hud-right'), document.getElementById('badge-right'), document.getElementById('wrap-right'), rf, true);
+  }
+  if (showVideos) {
+    updateNote(document.getElementById('note-left'), VIDEOS[0], lt, idx);
+    updateNote(document.getElementById('note-right'), VIDEOS[1], rt, idx);
+  }
+  if (showVideos || activeTab === 'sim') {
+    updateHud(document.getElementById('hud-left'), document.getElementById('badge-left'), document.getElementById('wrap-left'), lt, idx, false);
+    updateHud(document.getElementById('hud-right'), document.getElementById('badge-right'), document.getElementById('wrap-right'), rt, idx, true);
   }
   // Keep right-column 3-graph stack live & crisp at all times
   drawLiveScopes(idx);
@@ -1361,57 +1454,98 @@ initUI();
 """
 
 
-def _encode_data_uri(path: Path, mime: str) -> tuple[str, float]:
-    raw = path.read_bytes()
-    b64 = base64.b64encode(raw).decode("ascii")
-    return f"data:{mime};base64,{b64}", round(len(raw) / 1024.0, 1)
+def mp4_seconds(path: Path) -> float:
+    """Length of an MP4 video, read from its movie header."""
+    data, pos = path.read_bytes(), 0
+    while pos + 8 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        header = 8
+        if size == 1:
+            if pos + 16 > len(data):
+                break
+            size = struct.unpack_from(">Q", data, pos + 8)[0]
+            header = 16
+        elif size == 0:
+            size = len(data) - pos
+        if size < header or pos + size > len(data):
+            break
+        if kind == b"moov":
+            end = pos + size
+            idx = data.find(b"mvhd", pos + header, end)
+            if idx != -1:
+                at = idx + 4  # version and flags, two dates, time scale, length
+                if at < end:
+                    need = at + 32 if data[at] else at + 20
+                    if need <= end:
+                        scale, length = struct.unpack_from(">IQ", data, at + 20) if data[at] else struct.unpack_from(">II", data, at + 12)
+                        if scale > 0:
+                            return length / scale
+        pos += size
+    raise SystemExit(f"{path} is not an MP4 video.")
 
 
-def load_isaac_rtx_media(isaac_dir: Path | None, eval_bundle: dict[str, Any]) -> dict[str, Any]:
-    """Search for NVIDIA Isaac Sim 5.0 RTX artifacts and base64-encode them for zero-CDN HTML."""
-    search_dirs: list[Path] = []
-    if isaac_dir is not None:
-        search_dirs.append(isaac_dir)
-    for d in (OUTPUTS_DIR / "isaac_rtx", ANIM_DIR, OUTPUTS_DIR):
-        if d not in search_dirs:
-            search_dirs.append(d)
+def load_isaac_clip(folder: Path, ev: dict[str, Any], media: Path) -> dict[str, Any]:
+    """Check the two Isaac Sim videos against the evaluation, copy them next to the page and describe them.
 
-    def find_first(filename: str) -> Path | None:
-        for d in search_dirs:
-            p = d / filename
-            if p.is_file():
-                return p
-        return None
+    The labels over the videos and the graphs come from the evaluation, so the build stops unless the
+    videos show the same checkpoint and the same runs in the same time.
+    """
+    missing = [n for n in ISAAC_FILES if not (folder / n).is_file()]
+    if missing:
+        raise SystemExit(f"{folder}: {', '.join(missing)} missing.")
+    meta = json.loads((folder / "render_meta.json").read_text(encoding="utf-8"))
+    missing = [k for k in ("isaac_sim_version", "complete", "model", "scenario", "runs") if not meta.get(k)]
+    if missing:
+        raise SystemExit(f"{folder / 'render_meta.json'}: {', '.join(missing)} missing or false.")
+    if meta["model"] != ev.get("model"):
+        brief = lambda m: {k: (m or {}).get(k) for k in ("iter", "total_steps", "width", "depth")}
+        raise SystemExit(
+            f"The Isaac Sim videos show another checkpoint: videos {brief(meta['model'])}, evaluation {brief(ev.get('model'))}. "
+            f"Pass the matching ones with --isaac-dir, or delete {folder} to build without videos."
+        )
+    scene = next((sc for sc in ev["scenarios"] if sc["id"] == meta["scenario"]["id"] and sc["id"] in PAGE_SCENARIOS), None)
+    if scene is None:
+        raise SystemExit(f"The Isaac Sim videos show {meta['scenario']['id']}, which is not on the page.")
+    lengths = []
+    for name, controller in (("lqr", "safe_lqr"), ("ppo", "ppo_eco_safe")):
+        run, clip = scene["trajectories"][controller], meta["runs"][name]["summary"]
+        page = run["summary"]
+        if (
+            clip["success"] != page["success"]
+            or abs(clip["cycle_s"] - page["cycle_s"]) > 0.1
+            or abs(clip["peak_total_kw"] - page["peak_total_kw"]) > 1.0
+        ):
+            raise SystemExit(f"isaac_{name}.mp4 shows another run than the page: video {clip}, page {page}.")
+        lengths.append(mp4_seconds(folder / f"isaac_{name}.mp4"))
+        end = run["frames"][-1]["t"]  # the page shows up to 1.5 s after the landing, a video may stop earlier
+        if not end - 1.7 <= lengths[-1] <= end + 0.5:
+            raise SystemExit(f"isaac_{name}.mp4 is {lengths[-1]:.2f} s long, but its run ends at {end:.2f} s. Wrong frame rate?")
 
-    rtx: dict[str, Any] = {
-        "gif_data_uri": None,
-        "gif_kb": 0.0,
-        "keyframe_mid_data_uri": None,
-        "keyframe_mid_kb": 0.0,
-        "meta": {},
+    if folder.resolve() != media.resolve():
+        media.mkdir(parents=True, exist_ok=True)
+        for n in ISAAC_FILES:
+            shutil.copyfile(folder / n, media / n)
+    # The hash in the address makes the browser fetch a new video when the file behind it changes
+    url = lambda n: f"{ISAAC_MEDIA}/{n}?v={hashlib.sha256((media / n).read_bytes()).hexdigest()[:8]}"
+    print(
+        f"  [PASS] Isaac Sim {meta['isaac_sim_version']} videos show the evaluated checkpoint and the page's runs "
+        f"(LQR {lengths[0]:.2f} s, AI {lengths[1]:.2f} s)."
+    )
+    return {
+        "version": meta["isaac_sim_version"],
+        "scene": scene["id"],
+        "videos": [{"video": url(f"isaac_{n}.mp4"), "still": url(f"isaac_{n}.jpg")} for n in ("lqr", "ppo")],
     }
 
-    gif_path = find_first("isaac_sim_rtx_comparison.gif")
-    if gif_path is not None:
-        rtx["gif_data_uri"], rtx["gif_kb"] = _encode_data_uri(gif_path, "image/gif")
-        print(f"  [RTX] Embedded Isaac Sim GIF : {gif_path} ({rtx['gif_kb']:.1f} KB)")
 
-    mid_path = find_first("isaac_sim_keyframe_mid.png")
-    if mid_path is not None:
-        rtx["keyframe_mid_data_uri"], rtx["keyframe_mid_kb"] = _encode_data_uri(mid_path, "image/png")
-        print(f"  [RTX] Embedded Isaac Sim MID : {mid_path} ({rtx['keyframe_mid_kb']:.1f} KB)")
-
-    meta: dict[str, Any] = {}
-    meta_path = find_first("isaac_sim_verified.json")
-    if meta_path is not None:
-        try:
-            meta.update(json.loads(meta_path.read_text(encoding="utf-8")))
-        except Exception as exc:
-            print(f"  [WARN] Failed to parse {meta_path}: {exc}")
-    if isinstance(eval_bundle.get("isaac_sim_meta"), dict):
-        meta.update(eval_bundle["isaac_sim_meta"])
-    rtx["meta"] = meta
-    return rtx
+PAGE_SCENARIOS = ("maximum_onpeak", "medium_midpeak")
+REQUIRED_METRICS = (
+    "high_load_episodes",
+    "delivered_within_cap_pct",
+    "high_load_delivered_pct",
+    "high_load_delivered_within_cap_pct",
+    "collision_count",
+)
 
 
 def sanitize_eval_bundle(ev: dict[str, Any]) -> dict[str, Any]:
@@ -1419,8 +1553,8 @@ def sanitize_eval_bundle(ev: dict[str, Any]) -> dict[str, Any]:
     allowed = ("safe_lqr", "ppo_eco_safe")
     out: dict[str, Any] = {
         "peak_cap_kw": ev.get("peak_cap_kw", PLANT_PEAK_CAP_KW),
+        "time_limit_s": MAX_STEPS * SIM_DT,
         "obstacles": ev.get("obstacles", OBSTACLES),
-        "isaac_sim_meta": ev.get("isaac_sim_meta", {}),
     }
 
     if isinstance(ev.get("benchmarks"), list):
@@ -1430,15 +1564,19 @@ def sanitize_eval_bundle(ev: dict[str, Any]) -> dict[str, Any]:
         out["benchmarks"] = filtered_bm
     else:
         out["benchmarks"] = []
+    for b in out["benchmarks"]:
+        missing = [k for k in REQUIRED_METRICS if k not in b]
+        if missing:
+            raise SystemExit(f"{b['controller']}: {', '.join(missing)} missing. Re-run 03_evaluate_and_roi.py first.")
 
-    daytime_ids = ("maximum_onpeak", "medium_midpeak")
+    # A page scenario stays even when the AI fails it: the page then says that it did not finish.
     clean_sc = []
     for sc in ev.get("scenarios") or []:
-        if sc.get("id") not in daytime_ids:
-            continue
         trajs = sc.get("trajectories") or {}
-        rl_sum = (trajs.get("ppo_eco_safe") or {}).get("summary") or {}
-        if rl_sum.get("success") is False:
+        landed = ((trajs.get("ppo_eco_safe") or {}).get("summary") or {}).get("success")
+        shown = sc.get("id") in PAGE_SCENARIOS
+        print(f"  [SCENARIO] {sc.get('id')}: {'on the page' if shown else 'NOT on the page'}, AI landed in time: {'yes' if landed else 'NO'}")
+        if not shown:
             continue
         sc_copy = dict(sc)
         sc_copy["trajectories"] = {k: v for k, v in trajs.items() if k in allowed}
@@ -1457,8 +1595,30 @@ def compile_html(payload: dict[str, Any], out_path: Path) -> tuple[int, str]:
     return out_path.stat().st_size, html
 
 
-def validate_html(html: str, out_path: Path, expect_rtx_gif: bool = False) -> None:
-    """Verify Zero-CDN, naming/tilde hygiene, balanced tags/JS delimiters, JSON validity & Node DOM smoke."""
+def build_page(ev_raw: dict[str, Any], out_path: Path, isaac_dir: Path | None = None) -> dict[str, Any] | None:
+    """Write the page, with the Isaac Sim videos next to it when there are any, and test it."""
+    media = out_path.parent / ISAAC_MEDIA
+    clip = load_isaac_clip(isaac_dir or media, ev_raw, media) if isaac_dir or media.is_dir() else None
+    payload = {
+        "hall": {
+            "x": HALL_X,
+            "y": HALL_Y,
+            "bridge_z": BRIDGE_Z,
+            "coil_radius": COIL_RADIUS,
+            "coil_length": COIL_LENGTH,
+        },
+        "eval": sanitize_eval_bundle(ev_raw),
+        "isaac_clip": clip,
+    }
+    _, html = compile_html(payload, out_path)
+    return validate_html(html, out_path)
+
+
+def validate_html(html: str, out_path: Path) -> dict[str, Any] | None:
+    """Verify Zero-CDN, naming/tilde hygiene, balanced tags/JS delimiters, JSON validity & Node DOM smoke.
+
+    Returns what the page shows (cards, table, labels, Isaac Sim tab), or None when Node.js is not installed.
+    """
     size_kb = out_path.stat().st_size / 1024.0
     print(f"  [CHECK] HTML size: {size_kb:.1f} KB ({out_path.name})")
 
@@ -1473,7 +1633,8 @@ def validate_html(html: str, out_path: Path, expect_rtx_gif: bool = False) -> No
 
     ui_only = re.sub(r'<script id="appDataJson" type="application/json">.*?</script>', "", html, flags=re.DOTALL)
     assert "~" not in ui_only, "Found tilde '~' in UI text — use '–' or '에서'!"
-    print("  [PASS] Naming ('광양 대우스틸'), daytime-only scenarios, 2-controller hygiene & zero-tilde UI verified.")
+    assert not re.search(r"Isaac Sim \d", ui_only, flags=re.IGNORECASE), "Isaac Sim version hard-coded in the page: read it from the render metadata!"
+    print("  [PASS] Naming ('광양 대우스틸'), no night-time scenario, 2-controller hygiene & zero-tilde UI verified.")
 
     assert html.count("<script") == html.count("</script>"), "Unbalanced <script> tags!"
     m_json = re.search(r'<script id="appDataJson" type="application/json">(.*?)</script>', html, flags=re.DOTALL)
@@ -1481,11 +1642,10 @@ def validate_html(html: str, out_path: Path, expect_rtx_gif: bool = False) -> No
     parsed = json.loads(m_json.group(1).replace("<\\/", "</"))
     bm_keys = [b["controller"] for b in parsed["eval"]["benchmarks"]]
     assert bm_keys == ["safe_lqr", "ppo_eco_safe"], f"Unexpected benchmark controllers: {bm_keys}"
-    if expect_rtx_gif:
-        gif_uri = parsed.get("isaac_rtx", {}).get("gif_data_uri") or ""
-        assert gif_uri.startswith("data:image/gif;base64,"), "Expected base64 RTX GIF data URI!"
-        print("  [PASS] Embedded NVIDIA Isaac Sim 5.0 RTX base64 GIF verified.")
-    print(f"  [PASS] Embedded JSON valid (controllers={bm_keys}, scenarios={len(parsed['eval']['scenarios'])}).")
+    clip = parsed["isaac_clip"]
+    for path in [p for v in clip["videos"] for p in v.values()] if clip else []:
+        assert (out_path.parent / path.split("?")[0]).is_file(), f"The page refers to a file that is not there: {path}"
+    print(f"  [PASS] Embedded JSON valid (controllers={bm_keys}, scenarios={len(parsed['eval']['scenarios'])}, Isaac Sim videos={'yes' if clip else 'no'}).")
 
     scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
     assert len(scripts) == 1, f"Expected 1 executable inline <script>, found {len(scripts)}"
@@ -1507,7 +1667,7 @@ def validate_html(html: str, out_path: Path, expect_rtx_gif: bool = False) -> No
             ["node", "-e", "const fs=require('fs'); new Function(fs.readFileSync(0,'utf8'));"],
             input=js_code,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=15,
         )
         assert proc.returncode == 0, f"Node.js JS syntax error:\n{proc.stderr}"
@@ -1526,7 +1686,7 @@ const mkCtx = () => new Proxy({}, {
 const makeEl = (id) => ({
   id, value: '0', innerHTML: '', textContent: '', dataset: { mi: '0' },
   style: {}, width: 640, height: 320,
-  classList: { add() {}, remove() {}, toggle() {} },
+  classList: { flags: {}, add(name) { this.flags[name] = true; }, remove(name) { this.flags[name] = false; }, toggle(name, on) { this.flags[name] = on; } },
   getBoundingClientRect: () => ({ width: 640, height: 320 }),
   getContext: mkCtx,
   appendChild() {},
@@ -1534,34 +1694,128 @@ const makeEl = (id) => ({
   setPointerCapture() {},
   querySelectorAll: () => [],
 });
+const makeVideo = (id) => {
+  let at = 0;
+  const v = Object.assign(makeEl(id), {
+    src: '', poster: '', paused: true, seeking: false, ended: false, error: null, readyState: 0, duration: NaN, defaultPlaybackRate: 1,
+    play() { v.paused = false; return Promise.resolve(); },
+    pause() { v.paused = true; },
+  });
+  Object.defineProperty(v, 'currentTime', { get: () => at, set: x => { at = v.cannotJump ? 0 : x; v.ended = false; } });
+  v.advance = seconds => {
+    const end = v.duration - 0.001;  // some browsers stop a little before the stated length
+    at = Math.min(at + seconds * v.playbackRate, end);
+    if (at === end) v.ended = v.paused = true;
+  };
+  return v;
+};
 const els = new Map();
 const getEl = (id) => {
   if (!els.has(id)) {
-    const e = makeEl(id);
+    const e = id.startsWith('video-') ? makeVideo(id) : makeEl(id);
     if (id === 'appDataJson') e.textContent = payloadText;
     els.set(id, e);
   }
   return els.get(id);
 };
+const pills = [];
 global.document = {
   getElementById: getEl,
-  createElement: (tag) => makeEl(tag),
+  createElement: (tag) => { pills.push(makeEl(tag)); return pills.at(-1); },
   querySelectorAll: () => [],
 };
 global.window = { devicePixelRatio: 1, addEventListener() {} };
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
 new Function(jsCode)();
-if (typeof getEl('tab-sim').onclick === 'function') getEl('tab-sim').onclick();
+const flags = id => getEl(id).classList.flags;
+const opensOn3D = flags('panel-sim').hidden === false && flags('panel-sim').isaac === false;
 if (typeof getEl('btn-reset-cam').onclick === 'function') getEl('btn-reset-cam').onclick();
 if (typeof rafCb === 'function') rafCb(120);
-for (const cid of ['hero-kpis', 'summary-table', 'hud-left', 'hud-right', 'rtx-stage-body']) {
-  const txt = getEl(cid).innerHTML;
-  if (!txt || txt.includes('NaN') || txt.includes('undefined') || txt.includes('~')) {
-    throw new Error(`Invalid rendered DOM in #${cid}: ${txt}`);
+const checkText = ids => {
+  for (const id of ids) {
+    const txt = getEl(id).innerHTML;
+    if (!txt || txt.includes('NaN') || txt.includes('undefined') || txt.includes('~')) {
+      throw new Error(`Invalid rendered DOM in #${id}: ${txt}`);
+    }
   }
+};
+checkText(['hero-kpis', 'summary-table', 'hud-left', 'hud-right']);
+
+// ISAAC SIM TAB: open it, play, pause, move the bar, restart, watch the end and the replay
+const data = JSON.parse(payloadText);
+const clip = data.isaac_clip;
+const videos = [getEl('video-left'), getEl('video-right')];
+const must = (ok, what) => {
+  if (!ok) throw new Error(`Isaac tab: ${what} (page ${clock()} s, videos ${videos.map(v => v.currentTime.toFixed(2)).join(' / ')} s)`);
+};
+const clock = () => Number(getEl('scrubber').value) / 10;
+const near = (a, b) => Math.abs(a - b) < 0.16;
+let now = 120, ends = [], notes = [];
+const run = seconds => {
+  for (let i = 0; i < seconds * 50; i++) {
+    now += 20;
+    videos.forEach((v, k) => {
+      if (!v.src) return;
+      if (!v.readyState) { v.readyState = 4; v.duration = ends[k]; v.playbackRate = v.defaultPlaybackRate; }
+      if (!v.paused) v.advance(0.02);
+    });
+    rafCb(now);
+  }
+};
+const scene = () => ['left-cycle-pill', 'right-cycle-pill'].map(id => getEl(id).textContent).join();
+const clipScene = scene();  // the page starts with the first scene, which is the one in the videos
+if (pills.length > 1) pills[1].onclick();
+must(videos.every(v => !v.src && !v.poster), 'a video is loaded before its tab is opened');
+getEl('tab-rtx').onclick();
+if (clip) {
+  must(flags('panel-sim').isaac === true && flags('panel-sim').hidden === false && flags('panel-rtx').hidden === true, 'the videos are not shown');
+  must(videos.every((v, k) => v.src === clip.videos[k].video && v.poster === clip.videos[k].still), 'the videos are not loaded');
+  must(data.eval.scenarios[0].id !== clip.scene || scene() === clipScene, 'the graphs do not switch to the scene of the videos');
+  const runs = Object.values(data.eval.scenarios.find(sc => sc.id === clip.scene).trajectories);
+  ends = runs.map(r => r.frames.length / 10 - 0.3);
+  run(5);
+  must(near(clock(), 6) && videos.every(v => near(v.currentTime, clock())), 'page and videos do not run together');
+  checkText(['hud-left', 'hud-right']);
+  must(getEl('hud-left').innerHTML.includes(`${clock().toFixed(1)}초`), 'the time label does not fit');
+  videos[1].currentTime -= 0.3;
+  run(3);
+  must(Math.abs(videos[0].currentTime - videos[1].currentTime) < 0.06, 'a video that is late does not catch up');
+  getEl('btn-play').onclick();
+  const stopped = clock();
+  run(1);
+  must(clock() === stopped && videos.every(v => v.paused && near(v.currentTime, stopped)), 'pause does not stop everything');
+  getEl('scrubber').oninput({ target: { value: '123' } });
+  run(0.1);
+  must(clock() === 12.3 && videos.every(v => near(v.currentTime, 12.3)), 'the bar does not move everything');
+  videos.forEach(v => { v.cannotJump = true; });
+  getEl('scrubber').oninput({ target: { value: '200' } });
+  run(0.2);
+  must(videos.every(v => near(v.currentTime, clock())), 'the page shows another time than videos that cannot jump');
+  videos.forEach(v => { v.cannotJump = false; });
+  getEl('btn-restart').onclick();
+  run(1);
+  must(near(clock(), 1.2) && videos.every(v => !v.paused && near(v.currentTime, clock())), 'restart does not start everything again');
+  const last = Math.max(...runs.map(r => r.frames.length)) / 10;
+  run((last + 1.5) / 1.2 - 1);
+  must(near(clock(), last - 0.1) && videos.every((v, k) => near(v.currentTime, ends[k])), 'the videos do not hold their last frame');
+  notes = ['note-left', 'note-right'].map(id => getEl(id).textContent);
+  run(4);
+  must(clock() < 5 && videos.every(v => !v.paused && near(v.currentTime, clock())), 'the replay does not start');
+  getEl('tab-sim').onclick();
+  must(videos.every(v => v.paused) && flags('panel-sim').isaac === false, 'the videos go on behind the 3D comparison');
+} else {
+  must(flags('panel-rtx').hidden === false && flags('panel-sim').hidden === true, 'the empty tab is not shown');
 }
 console.log('NODE_DOM_SMOKE_OK');
+console.log(JSON.stringify({
+  cards: getEl('hero-kpis').innerHTML,
+  table: getEl('summary-table').innerHTML,
+  aiCycle: getEl('right-cycle-pill').textContent,
+  caption: getEl('isaac-caption').textContent,
+  notes,
+  opensOn3D,
+}));
 """
         with tempfile.TemporaryDirectory() as td:
             p_json = Path(td) / "data.json"
@@ -1571,19 +1825,28 @@ console.log('NODE_DOM_SMOKE_OK');
             run_proc = subprocess.run(
                 ["node", "-e", smoke_harness, str(p_json), str(p_js)],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 timeout=15,
             )
             assert run_proc.returncode == 0 and "NODE_DOM_SMOKE_OK" in run_proc.stdout, (
                 f"Node.js runtime DOM smoke failed!\nSTDOUT: {run_proc.stdout}\nSTDERR: {run_proc.stderr}"
             )
             print("  [PASS] Node.js runtime DOM smoke test PASSED (0 NaN, 0 undefined, 0 '~')!")
+            if clip:
+                print("  [PASS] Isaac Sim tab: videos, labels and graphs run, pause, jump and replay together.")
+            page = json.loads(run_proc.stdout.strip().splitlines()[-1])
+            assert page["opensOn3D"], "The page must open on the 3D comparison, also when there are videos!"
+            return page
     except FileNotFoundError:
         print("  [INFO] Node.js not installed; Python static JS verification passed.")
+        return None
 
 
-def build_mock_payload(isaac_dir: Path | None = None) -> dict[str, Any]:
-    """Generate realistic 2-controller mock payload for `--mock-test` verification."""
+def mock_evaluation(ai_worse: bool = False) -> dict[str, Any]:
+    """Generate a realistic 2-controller evaluation for `--mock-test` verification.
+
+    ai_worse makes the AI lose on every measure and fail the first scenario.
+    """
 
     def synth_traj(start_xyz: list[float], goal_xyz: list[float], base_kw: float, is_rl: bool) -> dict[str, Any]:
         dur = 21.5 if is_rl else 29.5
@@ -1654,7 +1917,7 @@ def build_mock_payload(isaac_dir: Path | None = None) -> dict[str, Any]:
         },
         {
             "id": "medium_midpeak",
-            "short_title": "주간 중간부하 199kW · 15톤",
+            "short_title": "중간부하 199kW · 15톤",
             "base_power_kw": 199.3,
             "coil_mass_kg": 15_000.0,
             "start_xyz": [5.2, 16.5, 3.8],
@@ -1667,6 +1930,7 @@ def build_mock_payload(isaac_dir: Path | None = None) -> dict[str, Any]:
     ]
 
     ev_mock = {
+        "model": {"iter": 7, "total_steps": 1000, "width": 8, "depth": 1, "val_metrics": {"success_pct": 90.0}},
         "peak_cap_kw": PLANT_PEAK_CAP_KW,
         "obstacles": OBSTACLES,
         "benchmarks": [
@@ -1680,6 +1944,11 @@ def build_mock_payload(isaac_dir: Path | None = None) -> dict[str, Any]:
                 "high_load_breach_pct": 91.07,
                 "high_load_peak_excess_kw": 94.7,
                 "high_load_p95_total_kw": 716.2,
+                "high_load_episodes": 112,
+                "delivered_within_cap_pct": 93.41,
+                "high_load_delivered_pct": 100.0,
+                "high_load_delivered_within_cap_pct": 8.93,
+                "collision_count": 0,
             },
             {
                 "controller": "ppo_eco_safe",
@@ -1691,54 +1960,97 @@ def build_mock_payload(isaac_dir: Path | None = None) -> dict[str, Any]:
                 "high_load_breach_pct": 30.36,
                 "high_load_peak_excess_kw": 19.1,
                 "high_load_p95_total_kw": 697.2,
+                "high_load_episodes": 112,
+                "delivered_within_cap_pct": 94.34,
+                "high_load_delivered_pct": 61.61,
+                "high_load_delivered_within_cap_pct": 50.0,
+                "collision_count": 3,
             },
         ],
-        "training_summary": {"gpu_name": "NVIDIA RTX 6000 Ada 48GB"},
-        "isaac_sim_meta": {
-            "scenario": {"date": "21/11/2018 11:30", "base_power_kw": 385.0, "coil_mass_kg": 20_000.0},
-        },
+        "training_summary": {"gpu_name": "NVIDIA MOCK GPU"},
         "scenarios": scenarios,
     }
+    if ai_worse:
+        lqr, ai = ev_mock["benchmarks"]
+        for k in ("success_pct", "delivered_within_cap_pct", "high_load_delivered_pct", "high_load_delivered_within_cap_pct"):
+            ai[k] = lqr[k] * 0.8
+        for k in ("mean_cycle_s", "max_sway_deg", "p95_peak_total_kw", "high_load_breach_pct"):
+            ai[k] = lqr[k] * 1.05
+        ai["collision_count"] = 7
+        scenarios[0]["trajectories"]["ppo_eco_safe"]["summary"].update(success=False, cycle_s=34.0)
 
-    rtx_media = (
-        load_isaac_rtx_media(isaac_dir, ev_mock)
-        if isaac_dir is not None
-        else {"gif_data_uri": None, "gif_kb": 0.0, "keyframe_mid_data_uri": None, "keyframe_mid_kb": 0.0, "meta": ev_mock["isaac_sim_meta"]}
-    )
+    return ev_mock
 
-    return {
-        "hall": {
-            "x": HALL_X,
-            "y": HALL_Y,
-            "bridge_z": BRIDGE_Z,
-            "coil_radius": COIL_RADIUS,
-            "coil_length": COIL_LENGTH,
-        },
-        "eval": sanitize_eval_bundle(ev_mock),
-        "isaac_rtx": rtx_media,
-    }
+
+def write_mock_clip(folder: Path, ev: dict[str, Any], **changes: Any) -> None:
+    """Five files as the render job delivers them. The videos hold only the header that carries their length."""
+    folder.mkdir(exist_ok=True)
+    scene = ev["scenarios"][0]
+    meta: dict[str, Any] = {"isaac_sim_version": "9.9.0", "complete": True, "model": ev["model"], "scenario": {"id": scene["id"]}, "runs": {}}
+    box = lambda kind, body: struct.pack(">I4s", len(body) + 8, kind) + body
+    for name, controller in (("lqr", "safe_lqr"), ("ppo", "ppo_eco_safe")):
+        run = scene["trajectories"][controller]
+        meta["runs"][name] = {"summary": {**run["summary"], **changes.get(name, {})}}
+        length = run["frames"][-1]["t"] * changes.get("speed", 1.0)
+        header = box(b"mvhd", struct.pack(">5I", 0, 0, 0, 1000, round(length * 1000)))
+        (folder / f"isaac_{name}.mp4").write_bytes(box(b"ftyp", b"isom") + box(b"moov", header))
+        (folder / f"isaac_{name}.jpg").write_bytes(b"still")
+    meta.update(changes.get("meta", {}))
+    (folder / "render_meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
 def run_mock_test() -> None:
     print("=== Running Ultra-Clean SteelCrane-IsaacRL Dashboard --mock-test ===")
     with tempfile.TemporaryDirectory() as td:
         td_path = Path(td)
+        good, worse = mock_evaluation(), mock_evaluation(ai_worse=True)
 
-        print("\n[Case 1/2] Testing default overhead 3D comparison mode (no RTX GIF yet)...")
-        payload_no_rtx = build_mock_payload(isaac_dir=None)
-        html_no_rtx_path = td_path / "_mock_no_rtx.html"
-        _, html_no_rtx = compile_html(payload_no_rtx, html_no_rtx_path)
-        validate_html(html_no_rtx, html_no_rtx_path, expect_rtx_gif=False)
+        print("\n[Case 1/4] A page without Isaac Sim videos...")
+        (td_path / "plain").mkdir()
+        build_page(good, td_path / "plain" / "index.html")
 
-        print("\n[Case 2/2] Testing NVIDIA Isaac Sim 5.0 RTX base64 GIF & PNG tab...")
-        fake_rtx_dir = td_path / "isaac_rtx"
-        fake_rtx_dir.mkdir(parents=True, exist_ok=True)
-        (fake_rtx_dir / "isaac_sim_rtx_comparison.gif").write_bytes(_TINY_GIF_BYTES)
-        (fake_rtx_dir / "isaac_sim_keyframe_mid.png").write_bytes(_TINY_PNG_BYTES)
-        payload_with_rtx = build_mock_payload(isaac_dir=fake_rtx_dir)
-        html_rtx_path = td_path / "_mock_with_rtx.html"
-        _, html_rtx = compile_html(payload_with_rtx, html_rtx_path)
-        validate_html(html_rtx, html_rtx_path, expect_rtx_gif=True)
+        print("\n[Case 2/4] A page with the two Isaac Sim videos...")
+        write_mock_clip(td_path / "clip", good)
+        (td_path / "with_clip").mkdir()
+        page = build_page(good, td_path / "with_clip" / "index.html", td_path / "clip")
+        if page:
+            assert "NVIDIA Isaac Sim 9.9.0으로 그렸습니다." in page["caption"], f"The render's version is not shown: {page['caption']}"
+            assert "꾸민 것입니다" in page["caption"], "The caption must say that the look of the machines is decoration"
+            assert page["notes"] == ["", ""], f"A run that arrived has a note: {page['notes']}"
+        build_page(good, td_path / "with_clip" / "index.html")  # again without --isaac-dir: the videos are already there
+
+        print("\n[Case 3/4] An AI that is worse at everything and does not arrive: nothing may look like an improvement...")
+        write_mock_clip(td_path / "clip_worse", worse)
+        (td_path / "worse").mkdir()
+        page = build_page(worse, td_path / "worse" / "index.html", td_path / "clip_worse")
+        if page:
+            assert 'class="good"' not in page["table"], f"A worse number is shown as good:\n{page['table']}"
+            assert page["table"].count('class="bad"') == page["table"].count("<tr>") - 1, "A worse row is not marked"
+            assert page["cards"].count('class="kpi-card red"') == 3, f"A worse card is not marked:\n{page['cards']}"
+            assert "미완료" in page["aiCycle"], f"A failed run is shown with a cycle time: {page['aiCycle']}"
+            assert page["notes"][0] == "" and "도착하지 못했습니다" in page["notes"][1], f"The failed run has no note: {page['notes']}"
+            print("  [PASS] All worse numbers are marked as worse, and the failed run says so, also over its video.")
+
+        print("\n[Case 4/4] Videos that do not fit the page must stop the build...")
+        done = good["scenarios"][0]["trajectories"]["ppo_eco_safe"]["summary"]
+        wrong = {
+            "another checkpoint": {"meta": {"model": {**good["model"], "iter": 8}}},
+            "a run that did not arrive": {"ppo": {"success": False}},
+            "another arrival time": {"ppo": {"cycle_s": done["cycle_s"] + 1.0}},
+            "another power peak": {"ppo": {"peak_total_kw": done["peak_total_kw"] + 10.0}},
+            "a wrong frame rate": {"speed": 20 / 24},
+            "an unfinished render": {"meta": {"complete": False}},
+            "a scene that is not on the page": {"meta": {"scenario": {"id": "extreme_surge_updraft"}}},
+        }
+        for i, (what, changes) in enumerate(wrong.items()):
+            write_mock_clip(td_path / f"wrong{i}", good, **changes)
+            try:
+                load_isaac_clip(td_path / f"wrong{i}", good, td_path / "unused")
+            except SystemExit as stop:
+                print(f"  [PASS] {what}: {str(stop)[:110]}")
+            else:
+                raise AssertionError(f"The build accepts videos with {what}")
+        assert not (td_path / "unused").exists(), "Rejected videos were copied"
 
     print("\n[OK] All --mock-test checks PASSED cleanly!")
 
@@ -1751,7 +2063,7 @@ def main() -> None:
         "--isaac-dir",
         type=Path,
         default=None,
-        help="Optional directory containing isaac_sim_rtx_comparison.gif / isaac_sim_keyframe_mid.png.",
+        help=f"Folder with {', '.join(ISAAC_FILES)}. They are copied to {ISAAC_MEDIA}/ next to the page, where later builds find them.",
     )
     parser.add_argument(
         "--eval-bundle",
@@ -1776,25 +2088,8 @@ def main() -> None:
         run_mock_test()
         return
 
-    ev_raw = json.loads(args.eval_bundle.read_text(encoding="utf-8"))
-    ev = sanitize_eval_bundle(ev_raw)
-    isaac_rtx = load_isaac_rtx_media(args.isaac_dir, ev)
-
-    payload = {
-        "hall": {
-            "x": HALL_X,
-            "y": HALL_Y,
-            "bridge_z": BRIDGE_Z,
-            "coil_radius": COIL_RADIUS,
-            "coil_length": COIL_LENGTH,
-        },
-        "eval": ev,
-        "isaac_rtx": isaac_rtx,
-    }
-
-    size_bytes, html = compile_html(payload, args.output)
-    validate_html(html, args.output, expect_rtx_gif=bool(isaac_rtx.get("gif_data_uri")))
-    print(f"Built minimal zero-CDN 3D digital twin: {args.output} ({size_bytes / 1024:.1f} KB)")
+    build_page(json.loads(args.eval_bundle.read_text(encoding="utf-8")), args.output, args.isaac_dir)
+    print(f"Built minimal zero-CDN 3D digital twin: {args.output} ({args.output.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":

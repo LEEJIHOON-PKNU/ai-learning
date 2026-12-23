@@ -1,449 +1,375 @@
-"""Step 3 (GPU Server): REAL NVIDIA Isaac Sim 5.0 Headless RTX Ray-Traced 3D Physics & Animation.
+"""Step 3b: draw the evaluated crane runs in NVIDIA Isaac Sim 6.3 (headless RTX) and encode one real-time video per controller.
 
-Runs on pknu-gpu (RTX 6000 Ada 48GB RT Cores) directly inside the isolated Isaac Sim 5.0 venv:
-1. Boots NVIDIA Isaac Sim 5.0 (`SimulationApp({"headless": True, "renderer": "RayTracedLighting"})`)
-2. Builds the full 36m x 22m x 14m Steelworks Crane Hall in OpenUSD + PhysX 5 with procedural
-   UsdPreviewSurface PBR metallic/emissive materials (zero external Nucleus dependency!).
-3. Simulates and captures side-by-side RTX Ray-Traced 3D frames comparing:
-     - Left : Industrial L-Path LQR PLC (Certified Baseline)
-     - Right: SteelCrane-ResidualPPO (Trained on pknu-gpu RTX 6000 Ada)
-   under the real held-out Gwangyang DAEWOO Steel On-Peak condition (385 kW base, 20t coil).
-4. Saves real Isaac Sim RTX-rendered animated GIF, high-res PNG keyframes, and verification metadata to $OUT.
+Three stages, because PyTorch and Isaac Sim need different Python environments:
+  python 03_isaacsim_render_gpu.py rollout CHECKPOINT.pt   PyTorch: record both controllers at every 0.05 s simulator step
+  python 03_isaacsim_render_gpu.py render                  Isaac Sim 6.3 (Python 3.12): draw every recorded step
+  python 03_isaacsim_render_gpu.py encode                  imageio-ffmpeg: isaac_lqr.mp4, isaac_ppo.mp4, two stills, render_meta.json
+
+The motion comes from this project's PyTorch simulator (steel_crane_env.py). Isaac Sim sets the object poses step by step and
+ray-traces the picture; PhysX does not compute the crane's dynamics. Video frame k is simulator step k at 20 frames per
+second, so video time equals simulation time.
+
+Environment: OUT (results), WORK (raw frames, about 2 GB), VIDEOS (finished files), BUNDLE (eval_bundle.json from step 3),
+SCENARIO, CAMERA, RENDERER, MAX_MB (largest size of one video).
 """
-
 from __future__ import annotations
 
+import faulthandler
+import hashlib
+import importlib.metadata
+import importlib.util
 import json
 import math
 import os
+import re
+import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Must accept Omniverse EULA before importing isaacsim
-os.environ["OMNI_KIT_ACCEPT_EULA"] = "YES"
-os.environ["ACCEPT_EULA"] = "Y"
-
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-import torch
+from PIL import Image
 
-from config import BRIDGE_Z, COIL_LENGTH, COIL_RADIUS, HALL_X, HALL_Y, OBSTACLES, PLANT_PEAK_CAP_KW
-from controllers import CraneActorCritic, SafeLPathPIDController
-from steel_crane_env import EnvConfig, SteelCraneIsaacEnv
+from config import BRIDGE_Z, COIL_RADIUS, DATA_PROC_DIR, MAX_STEPS, OUTPUTS_DIR, PLANT_PEAK_CAP_KW, SIM_DT
+
+HERE = Path(__file__).resolve().parent
+OUT = Path(os.environ.get("OUT", OUTPUTS_DIR / "isaac_rtx"))
+WORK = Path(os.environ.get("WORK", OUT / "work"))
+VIDEOS = Path(os.environ.get("VIDEOS", OUT))
+SCENARIO = os.environ.get("SCENARIO", "maximum_onpeak")
+RUNS = {"lqr": "safe_lqr", "ppo": "ppo_eco_safe"}
+SIZE, OVERSAMPLE = 1080, 2             # pixels; drawn at twice the size and averaged down, so ropes and railings stay smooth
+FPS = round(1 / SIM_DT)
+KEY_EVERY = 10                         # a keyframe every half second, so the page can seek quickly
+MAX_MB = float(os.environ.get("MAX_MB", "6"))
+CAMERA = os.environ.get("CAMERA", "hero")
+RENDERER = os.environ.get("RENDERER", "RealTimePathTracing")   # or "PathTracing"
+SUBFRAMES = int(os.environ.get("SUBFRAMES", "16"))
+TARGET_LUMA = 82.0
+MOTION = "SteelCrane PyTorch simulator, replayed step by step as object poses (PhysX does not compute the dynamics)"
+T0 = time.perf_counter()
 
 
-@torch.inference_mode()
-def rollout_for_isaac(
-    profiles_path: Path,
-    ckpt_path: Path,
-    scenario: dict,
-    stride: int = 3,
-) -> dict[str, dict]:
-    """Generate synchronized exact 5-DOF crane trajectories for both controllers."""
+def say(msg: str) -> None:
+    print(f"[isaac {time.perf_counter() - T0:7.1f}s] {msg}", flush=True)
+
+
+# ---------------------------------------------------------------- stage 1: record both controllers
+def rollout(ckpt: Path) -> None:
+    import torch
+
+    from controllers import SafeLPathPIDController
+
+    spec = importlib.util.spec_from_file_location("evaluate", HERE / "03_evaluate_and_roi.py")
+    ev = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ev)
+    bundle = json.loads(Path(os.environ.get("BUNDLE", OUTPUTS_DIR / "eval_bundle.json")).read_text(encoding="utf-8"))
+    page = next(s for s in bundle["scenarios"] if s["id"] == SCENARIO)
+    scenario = {k: v for k, v in page.items() if k != "trajectories"}
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    base_plc = SafeLPathPIDController()
-
-    ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
-    ppo = CraneActorCritic(
-        obs_dim=SteelCraneIsaacEnv.OBS_DIM,
-        act_dim=SteelCraneIsaacEnv.ACT_DIM,
-        width=ckpt["width"],
-        depth=ckpt["depth"],
-    ).to(device)
-    ppo.load_state_dict(ckpt["state_dict"])
-    ppo.eval()
-
-    results = {}
-    for key, is_rl in [("safe_lqr", False), ("ppo_eco_safe", True)]:
-        env = SteelCraneIsaacEnv(
-            profiles_path,
-            EnvConfig(num_envs=1, device=str(device), split="test", domain_rand=False, energy_aware=True, seed=42),
-        )
-        obs = env.set_scenario(
-            start_xyz=tuple(scenario["start_xyz"]),
-            goal_xyz=tuple(scenario["goal_xyz"]),
-            coil_mass_kg=float(scenario["coil_mass_kg"]),
-            base_power_kw=float(scenario["base_power_kw"]),
-            tou_krw_kwh=float(scenario["tou_krw_kwh"]),
-            load_id=int(scenario["load_id"]),
-            init_sway_deg=tuple(scenario["init_sway_deg"]),
-            updraft_gain=float(scenario["updraft_gain"]),
-        )
-        frames = []
-        done_step = env.max_steps
-        reached_once = False
-        post_hold = 0
-
-        for step in range(env.max_steps):
-            px, py, pz = env._payload_pos(env.x, env.y, env.L, env.tx, env.ty)
-            min_clear, _ = env._obstacle_clearance(px, py, pz)
-            sway_deg = float(math.degrees(math.hypot(float(env.tx[0]), float(env.ty[0]))))
-            if step % stride == 0:
-                frames.append(
-                    {
-                        "t": round(step * env.dt, 2),
-                        "x": float(env.x[0]),
-                        "y": float(env.y[0]),
-                        "L": float(env.L[0]),
-                        "px": float(px[0]),
-                        "py": float(py[0]),
-                        "pz": float(pz[0]),
-                        "tx": float(env.tx[0]),
-                        "ty": float(env.ty[0]),
-                        "sway_deg": round(sway_deg, 2),
-                        "crane_kw": round(float(env.crane_kw[0]), 1),
-                        "total_kw": round(float(env.base_kw[0] + env.crane_kw[0]), 1),
-                        "clear_m": round(float(min_clear[0]), 2),
-                        "collided": bool(env.ep_collided[0].item()),
-                        "done": bool(reached_once),
-                    }
-                )
-            if reached_once:
-                post_hold += 1
-                if post_hold >= 24:
-                    break
-
-            if is_rl:
-                with torch.autocast("cuda", dtype=torch.bfloat16):
-                    act = ppo.act_deterministic(obs).float()
-            else:
-                act = base_plc.act(env)
-            obs, _, _, _ = env.step(act, auto_reset=False)
-            if bool(env.ep_success[0].item()) and not reached_once:
-                reached_once = True
-                done_step = step + 1
-
-        results[key] = {
-            "cycle_s": round(done_step * env.dt, 2),
-            "max_sway_deg": round(float(torch.rad2deg(env.ep_max_sway_rad[0]).item()), 2),
-            "peak_total_kw": round(float(env.ep_peak_total_kw[0].item()), 1),
-            "breached": bool(env.ep_peak_breach_steps[0].item() > 0),
-            "frames": frames,
-        }
-    return results
+    policy, model = ev.load_policy(ckpt, device)
+    if bundle.get("model") != json.loads(json.dumps(model)):
+        say(f"WARNING: {SCENARIO} was evaluated with another model: {bundle.get('model')}")
+    data = {
+        "scenario": scenario, "time_limit_s": round(MAX_STEPS * SIM_DT, 2), "fps": FPS,
+        "model": model, "same_model_as_page": bundle.get("model") == json.loads(json.dumps(model)),
+        "model_name": ckpt.stem, "model_sha256": hashlib.sha256(ckpt.read_bytes()).hexdigest(), "runs": {},
+    }
+    for tag, key in RUNS.items():
+        neural = key == "ppo_eco_safe"
+        ctrl = policy if neural else SafeLPathPIDController()
+        r = ev.rollout_scenario(ctrl, neural, DATA_PROC_DIR / "factory_profiles.npz", device, scenario, stride=1)
+        shown = page["trajectories"][key]["frames"]  # the page stores every second step
+        same = len(r["frames"][::2]) == len(shown)
+        gap = max(abs(a[k] - b[k]) for a, b in zip(r["frames"][::2], shown) for k in ("x", "y", "px", "py", "pz"))
+        data["runs"][tag] = {"controller": key, **r, "same_length_as_page": same, "max_gap_to_page_m": round(gap, 3)}
+        say(f"{key}: {len(r['frames'])} steps, {r['summary']} | page data: same length {same}, largest position gap {gap:.3f} m")
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "trajectories.json").write_text(json.dumps(data), encoding="utf-8")
 
 
-def annotate_panel(img: Image.Image, title: str, fr: dict, accent: tuple[int, int, int], peak_cap: float) -> Image.Image:
-    """Stamp crisp industrial HUD telemetry directly onto the RTX-rendered Isaac Sim frame."""
-    out = img.copy()
-    draw = ImageDraw.Draw(out, "RGBA")
-    W, H = out.size
-
-    # Top title bar
-    draw.rectangle([0, 0, W, 38], fill=(6, 11, 22, 215))
-    draw.rectangle([0, 36, W, 38], fill=(*accent, 255))
-    draw.text((14, 11), title, fill=(248, 250, 252, 255))
-
-    # Status badge top-right
-    breached = fr["total_kw"] > peak_cap
-    if fr["collided"]:
-        st, col = "COLLISION!", (239, 68, 68)
-    elif fr["done"]:
-        st, col = "DEAD-STOP LANDED", (34, 197, 94)
-    elif breached:
-        st, col = f"PEAK BREACH ({fr['total_kw']:.0f}kW!)", (239, 68, 68)
-    else:
-        st, col = "PEAK SAFE (<500kW)", (34, 211, 238)
-
-    bw = 195
-    draw.rounded_rectangle([W - bw - 12, 6, W - 12, 31], radius=6, fill=(*col, 55), outline=(*col, 240), width=2)
-    draw.text((W - bw - 2, 12), st, fill=(255, 255, 255, 255))
-
-    # Bottom-left telemetry box
-    draw.rounded_rectangle([12, H - 94, 272, H - 10], radius=8, fill=(7, 12, 24, 210), outline=(*accent, 200), width=1)
-    lines = [
-        f"Time      : {fr['t']:5.1f} s",
-        f"Coil Sway : {fr['sway_deg']:5.2f} deg   | Clear: {fr['clear_m']:4.2f} m",
-        f"Crane Pwr : {fr['crane_kw']:+6.1f} kW",
-        f"Plant Tot : {fr['total_kw']:5.1f} / {peak_cap:.0f} kW",
-    ]
-    for i, ln in enumerate(lines):
-        tc = (248, 113, 113, 255) if (i == 3 and breached) else (230, 238, 251, 255)
-        draw.text((22, H - 86 + i * 19), ln, fill=tc)
-
-    # Bottom-right Isaac Sim watermark
-    draw.rounded_rectangle([W - 215, H - 32, W - 10, H - 10], radius=5, fill=(6, 11, 22, 185))
-    draw.text((W - 205, H - 26), "NVIDIA Isaac Sim 5.0 · RTX", fill=(118, 185, 0, 255))
-    return out
+def load_runs() -> dict:
+    return json.loads((OUT / "trajectories.json").read_text(encoding="utf-8"))
 
 
-def render_with_isaac_sim(trajs: dict, scenario: dict, out_dir: Path) -> dict:
-    t0 = time.perf_counter()
-    print("[IsaacSim] Booting NVIDIA Isaac Sim 5.0 Headless RTX...", flush=True)
-    from isaacsim import SimulationApp
+# ---------------------------------------------------------------- stage 2: Isaac Sim
+def beat(msg: str = "", limit: int = 240) -> None:
+    """Heartbeat: if nothing calls this again within `limit` seconds, print every stack and quit instead of hanging."""
+    faulthandler.dump_traceback_later(limit, exit=True)
+    if msg:
+        say(msg)
 
-    W, H = 768, 432
-    sim_app = SimulationApp(
-        {
-            "headless": True,
-            "width": W,
-            "height": H,
-            "renderer": "RayTracedLighting",
-            "anti_aliasing": 3,
-        }
-    )
 
-    import omni.usd
-    import omni.replicator.core as rep
-    from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade
+def nvidia_smi(fields: str) -> dict[int, list[str]]:
+    q = subprocess.run(["nvidia-smi", f"--query-gpu=index,{fields}", "--format=csv,noheader,nounits"], capture_output=True, text=True)
+    rows = [[c.strip() for c in ln.split(",")] for ln in q.stdout.strip().splitlines()]
+    return {int(r[0]): r[1:] for r in rows}
 
-    stage = omni.usd.get_context().get_stage()
-    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
-    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
 
-    def make_pbr_mat(path: str, color: tuple, roughness=0.45, metallic=0.25, emissive=(0.0, 0.0, 0.0)):
-        mat = UsdShade.Material.Define(stage, path)
-        sh = UsdShade.Shader.Define(stage, f"{path}/PreviewSurface")
-        sh.CreateIdAttr("UsdPreviewSurface")
-        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*color))
-        sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(float(roughness))
-        sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(float(metallic))
-        if any(e > 0 for e in emissive):
-            sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*emissive))
-        mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
-        return mat
+class Studio:
+    """Isaac Sim on one GPU, the hall, and one square camera."""
 
-    def bind(prim, mat):
-        UsdShade.MaterialBindingAPI.Apply(prim).Bind(mat)
+    def __init__(self, data: dict, camera: str = CAMERA):
+        os.environ["OMNI_KIT_ACCEPT_EULA"] = os.environ["ACCEPT_EULA"] = "Y"
+        sys.argv = sys.argv[:1]  # Isaac Sim would forward our arguments to Kit
+        self.gpu = int(os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0])
+        self.mem0 = int(nvidia_smi("memory.used")[self.gpu][0])
+        beat(f"booting on GPU {self.gpu} only", 420)
+        from isaacsim import SimulationApp
 
-    def add_box(path: str, center, size, mat):
-        cube = UsdGeom.Cube.Define(stage, path)
-        cube.GetSizeAttr().Set(1.0)
-        xf = UsdGeom.Xformable(cube)
-        xf.AddTranslateOp().Set(Gf.Vec3d(*center))
-        xf.AddScaleOp().Set(Gf.Vec3f(*size))
-        bind(cube.GetPrim(), mat)
-        return cube
+        px = SIZE * OVERSAMPLE
+        self.app = SimulationApp({
+            "headless": True, "renderer": "RealTimePathTracing", "width": SIZE, "height": SIZE, "anti_aliasing": 3,
+            "active_gpu": int(os.environ.get("ISAAC_ACTIVE_GPU", "0")), "multi_gpu": False, "max_gpu_count": 1, "physics_gpu": 0,
+            "limit_cpu_threads": 8, "disable_viewport_updates": True,
+            "extra_args": ["--/renderer/multiGpu/autoEnable=false", "--/app/hangDetector/timeout=540",
+                           "--/telemetry/enableAnonymousData=false", "--/telemetry/enableAnonymousAppName=false"],
+        })
+        beat("Isaac Sim is ready", 300)
+        import carb.settings
+        import omni.replicator.core as rep
+        import omni.usd
+        from pxr import Gf, UsdGeom
 
-    # Industrial PBR Materials
-    mat_floor = make_pbr_mat("/World/Mats/Floor", (0.09, 0.11, 0.15), roughness=0.62, metallic=0.18)
-    mat_steel = make_pbr_mat("/World/Mats/Steel", (0.28, 0.33, 0.40), roughness=0.38, metallic=0.82)
-    mat_yellow = make_pbr_mat("/World/Mats/YellowCrane", (0.96, 0.72, 0.05), roughness=0.32, metallic=0.55)
-    mat_trolley = make_pbr_mat("/World/Mats/Trolley", (0.14, 0.17, 0.22), roughness=0.40, metallic=0.75)
-    mat_cable = make_pbr_mat("/World/Mats/Cable", (0.78, 0.82, 0.88), roughness=0.28, metallic=0.92)
-    mat_eaf = make_pbr_mat("/World/Mats/EAF", (0.22, 0.12, 0.10), roughness=0.55, metallic=0.60)
-    mat_molten = make_pbr_mat("/World/Mats/Molten", (1.0, 0.35, 0.04), roughness=0.25, metallic=0.0, emissive=(2.2, 0.55, 0.05))
-    mat_mill = make_pbr_mat("/World/Mats/RollingMill", (0.15, 0.38, 0.78), roughness=0.35, metallic=0.68)
-    mat_rack = make_pbr_mat("/World/Mats/CoilRack", (0.78, 0.58, 0.12), roughness=0.42, metallic=0.55)
-    mat_coil = make_pbr_mat("/World/Mats/HotCoil", (0.98, 0.42, 0.12), roughness=0.30, metallic=0.65, emissive=(0.85, 0.22, 0.02))
-    mat_pickup = make_pbr_mat("/World/Mats/PickupPad", (0.08, 0.65, 0.95), roughness=0.35, metallic=0.1, emissive=(0.1, 0.55, 0.9))
-    mat_target = make_pbr_mat("/World/Mats/TargetPad", (0.10, 0.85, 0.35), roughness=0.35, metallic=0.1, emissive=(0.08, 0.85, 0.28))
+        from isaac_scene import CAMERAS, CraneScene
 
-    # Studio + Steelworks RTX Lighting
-    dome = UsdLux.DomeLight.Define(stage, "/World/DomeLight")
-    dome.CreateIntensityAttr(420.0)
-    dome.CreateColorAttr(Gf.Vec3f(0.72, 0.80, 0.95))
+        self.rep, self.settings, self.cameras, self.Gf = rep, carb.settings.get_settings(), CAMERAS, Gf
+        self.settings.set("/rtx/post/dlss/execMode", 2)  # DLSS "quality"
+        rep.orchestrator.set_capture_on_play(False)
+        self.scene = CraneScene(omni.usd.get_context().get_stage(), data["scenario"], [r["frames"] for r in data["runs"].values()], WORK / "textures")
+        cam = UsdGeom.Camera.Define(self.scene.stage, "/World/Camera")
+        cam.CreateHorizontalApertureAttr(20.955), cam.CreateVerticalApertureAttr(20.955)
+        cam.CreateClippingRangeAttr(Gf.Vec2f(0.5, 500.0))
+        self.focal, self.cam_op = cam.CreateFocalLengthAttr(), UsdGeom.Xformable(cam).AddTransformOp()
+        self.look(camera)
+        self.rgb = rep.AnnotatorRegistry.get_annotator("rgb")
+        self.rgb.attach([rep.create.render_product("/World/Camera", (px, px))])
 
-    sun = UsdLux.DistantLight.Define(stage, "/World/SunLight")
-    sun.CreateIntensityAttr(2800.0)
-    sun.CreateAngleAttr(1.2)
-    UsdGeom.Xformable(sun).AddRotateXYZOp().Set(Gf.Vec3f(42.0, -24.0, 18.0))
+    def look(self, name: str) -> None:
+        c, Gf = self.cameras[name], self.Gf
+        self.focal.Set(20.955 / (2 * math.tan(math.radians(c["fov"]) / 2)))
+        self.cam_op.Set(Gf.Matrix4d(1.0).SetLookAt(Gf.Vec3d(*c["pos"]), Gf.Vec3d(*c["at"]), Gf.Vec3d(0, 0, 1)).GetInverse())
 
-    # Molten glow point light right above the Electric Arc Furnace!
-    eaf_o = OBSTACLES[0]
-    eaf_cx = 0.5 * (eaf_o["x_min"] + eaf_o["x_max"])
-    eaf_cy = 0.5 * (eaf_o["y_min"] + eaf_o["y_max"])
-    furnace_glow = UsdLux.SphereLight.Define(stage, "/World/EAFGlowLight")
-    furnace_glow.CreateIntensityAttr(45000.0)
-    furnace_glow.CreateRadiusAttr(1.2)
-    furnace_glow.CreateColorAttr(Gf.Vec3f(1.0, 0.42, 0.10))
-    UsdGeom.Xformable(furnace_glow).AddTranslateOp().Set(Gf.Vec3d(eaf_cx, eaf_cy, eaf_o["z_top"] + 1.8))
+    def renderer(self, mode: str, samples: int = 64) -> None:
+        self.settings.set("/rtx/rendermode", mode)
+        if mode == "PathTracing":
+            self.settings.set("/rtx/pathtracing/spp", 1)
+            self.settings.set("/rtx/pathtracing/totalSpp", samples)
+            self.settings.set("/rtx/pathtracing/optixDenoiser/enabled", True)
 
-    # Hall Floor + Runway Gantry Structure
-    add_box("/World/Floor", (HALL_X * 0.5, HALL_Y * 0.5, -0.25), (HALL_X + 6.0, HALL_Y + 6.0, 0.5), mat_floor)
-    add_box("/World/BackWall", (HALL_X * 0.5, HALL_Y + 1.2, BRIDGE_Z * 0.5), (HALL_X + 4.0, 0.5, BRIDGE_Z + 2.0), mat_floor)
-    add_box("/World/RailSouth", (HALL_X * 0.5, 0.4, BRIDGE_Z), (HALL_X, 0.6, 0.85), mat_steel)
-    add_box("/World/RailNorth", (HALL_X * 0.5, HALL_Y - 0.4, BRIDGE_Z), (HALL_X, 0.6, 0.85), mat_steel)
-    for idx, col_x in enumerate([0.6, 12.0, 24.0, HALL_X - 0.6]):
-        add_box(f"/World/ColS_{idx}", (col_x, 0.4, BRIDGE_Z * 0.5), (0.65, 0.65, BRIDGE_Z), mat_steel)
-        add_box(f"/World/ColN_{idx}", (col_x, HALL_Y - 0.4, BRIDGE_Z * 0.5), (0.65, 0.65, BRIDGE_Z), mat_steel)
+    def shoot(self, subframes: int = SUBFRAMES) -> np.ndarray | None:
+        """One finished picture, averaged down to SIZE x SIZE."""
+        self.rep.orchestrator.step(rt_subframes=subframes, delta_time=0.0, pause_timeline=False)
+        a = self.rgb.get_data()
+        a = a.get("data") if isinstance(a, dict) else a
+        if a is None or getattr(a, "ndim", 0) != 3 or a.shape[0] != SIZE * OVERSAMPLE:
+            return None
+        k = OVERSAMPLE
+        return np.asarray(a)[:, :, :3].reshape(SIZE, k, SIZE, k, 3).mean((1, 3), dtype=np.float32).round().astype(np.uint8)
 
-    # 3 Steelworks Obstacles (EAF + Molten Top, Hot Strip Rolling Mill, Coil Buffer Stack)
-    for obs in OBSTACLES:
-        cx = 0.5 * (obs["x_min"] + obs["x_max"])
-        cy = 0.5 * (obs["y_min"] + obs["y_max"])
-        sx = obs["x_max"] - obs["x_min"]
-        sy = obs["y_max"] - obs["y_min"]
-        sz = obs["z_top"]
-        if obs["id"] == "eaf_furnace":
-            add_box("/World/Obs_EAF_Body", (cx, cy, sz * 0.46), (sx, sy, sz * 0.92), mat_eaf)
-            add_box("/World/Obs_EAF_Core", (cx, cy, sz - 0.25), (sx * 0.72, sy * 0.72, 0.55), mat_molten)
-        elif obs["id"] == "rolling_mill":
-            add_box("/World/Obs_RollingMill", (cx, cy, sz * 0.5), (sx, sy, sz), mat_mill)
-        else:
-            add_box("/World/Obs_CoilRack", (cx, cy, sz * 0.5), (sx, sy, sz), mat_rack)
-
-    # Pickup & Target Floor Beacons
-    sx0, sy0, _ = scenario["start_xyz"]
-    gx0, gy0, _ = scenario["goal_xyz"]
-    add_box("/World/PickupPad", (sx0, sy0, 0.08), (3.0, 3.0, 0.16), mat_pickup)
-    add_box("/World/TargetPad", (gx0, gy0, 0.08), (3.2, 3.2, 0.16), mat_target)
-
-    # Dynamic Crane Elements (updated every frame via USD Xform Ops!)
-    bridge_xf = UsdGeom.Xform.Define(stage, "/World/Bridge")
-    bridge_tr = bridge_xf.AddTranslateOp()
-    add_box("/World/Bridge/GirderA", (-0.55, HALL_Y * 0.5, BRIDGE_Z + 0.25), (0.65, HALL_Y - 0.4, 1.05), mat_yellow)
-    add_box("/World/Bridge/GirderB", (0.55, HALL_Y * 0.5, BRIDGE_Z + 0.25), (0.65, HALL_Y - 0.4, 1.05), mat_yellow)
-
-    trolley_xf = UsdGeom.Xform.Define(stage, "/World/Trolley")
-    trolley_tr = trolley_xf.AddTranslateOp()
-    add_box("/World/Trolley/Body", (0.0, 0.0, 0.0), (2.2, 2.0, 0.95), mat_trolley)
-
-    # Twin Dynamic Wire Cables
-    cables = []
-    for ci in (0, 1):
-        c_xf = UsdGeom.Xform.Define(stage, f"/World/Cable_{ci}")
-        c_tr = c_xf.AddTranslateOp()
-        c_rot = c_xf.AddOrientOp()
-        c_sc = c_xf.AddScaleOp()
-        cyl = UsdGeom.Cylinder.Define(stage, f"/World/Cable_{ci}/Mesh")
-        cyl.GetRadiusAttr().Set(0.065)
-        cyl.GetHeightAttr().Set(1.0)
-        cyl.GetAxisAttr().Set("Z")
-        bind(cyl.GetPrim(), mat_cable)
-        cables.append((c_tr, c_rot, c_sc))
-
-    # Glowing Hot-Rolled 20t Steel Coil
-    coil_xf = UsdGeom.Xform.Define(stage, "/World/HotCoil")
-    coil_tr = coil_xf.AddTranslateOp()
-    coil_rot = coil_xf.AddOrientOp()
-    coil_mesh = UsdGeom.Cylinder.Define(stage, "/World/HotCoil/Cylinder")
-    coil_mesh.GetRadiusAttr().Set(COIL_RADIUS)
-    coil_mesh.GetHeightAttr().Set(COIL_LENGTH)
-    coil_mesh.GetAxisAttr().Set("Y")
-    bind(coil_mesh.GetPrim(), mat_coil)
-
-    # Cinematic 3/4 Steelworks Camera via Omniverse Replicator
-    cam = rep.create.camera(position=(18.0, -18.0, 17.5), look_at=(18.0, 11.2, 6.2))
-    rp = rep.create.render_product(cam, (W, H))
-    rgb_annot = rep.AnnotatorRegistry.get_annotator("rgb")
-    rgb_annot.attach([rp])
-
-    # Warm up RTX shaders & denoiser (critical for headless Isaac Sim!)
-    import omni.timeline
-    timeline = omni.timeline.get_timeline_interface()
-    timeline.play()
-    print("[IsaacSim] Warming up RTX Ray-Traced shaders...", flush=True)
-    for _ in range(18):
-        sim_app.update()
-    rep.orchestrator.step(rt_subframes=4)
-
-    def update_crane_pose(fr: dict):
-        bx, by = fr["x"], fr["y"]
-        px, py, pz = fr["px"], fr["py"], fr["pz"]
-        bridge_tr.Set(Gf.Vec3d(bx, 0.0, 0.0))
-        trolley_tr.Set(Gf.Vec3d(bx, by, BRIDGE_Z - 0.35))
-        coil_tr.Set(Gf.Vec3d(px, py, pz))
-        # Tilt coil slightly with pendulum sway
-        r_x = Gf.Rotation(Gf.Vec3d(0, 1, 0), math.degrees(fr["tx"]))
-        r_y = Gf.Rotation(Gf.Vec3d(1, 0, 0), -math.degrees(fr["ty"]))
-        q = (r_x * r_y).GetQuat()
-        coil_rot.Set(Gf.Quatf(float(q.GetReal()), Gf.Vec3f(*[float(v) for v in q.GetImaginary()])))
-
-        for ci, dy in enumerate((-0.48, 0.48)):
-            p_top = np.array([bx, by + dy, BRIDGE_Z - 0.65], dtype=np.float64)
-            p_bot = np.array([px, py + dy, pz + 0.65], dtype=np.float64)
-            mid = 0.5 * (p_top + p_bot)
-            vec = p_bot - p_top
-            length = max(0.2, float(np.linalg.norm(vec)))
-            u = vec / length
-            rot = Gf.Rotation(Gf.Vec3d(0.0, 0.0, 1.0), Gf.Vec3d(float(u[0]), float(u[1]), float(u[2])))
-            cq = rot.GetQuat()
-            c_tr, c_rot, c_sc = cables[ci]
-            c_tr.Set(Gf.Vec3d(float(mid[0]), float(mid[1]), float(mid[2])))
-            c_rot.Set(Gf.Quatf(float(cq.GetReal()), Gf.Vec3f(*[float(v) for v in cq.GetImaginary()])))
-            c_sc.Set(Gf.Vec3f(1.0, 1.0, float(length)))
-
-    def capture_sequence(frames_list: list[dict], title: str, accent: tuple[int, int, int]) -> list[Image.Image]:
-        imgs = []
-        for fi, fr in enumerate(frames_list):
-            update_crane_pose(fr)
-            sim_app.update()
-            rep.orchestrator.step(rt_subframes=3)
-            rgba = rgb_annot.get_data()
-            if isinstance(rgba, dict):
-                rgba = rgba.get("data", None)
-            if rgba is None or getattr(rgba, "size", 0) == 0:
+    def expose(self, frame: dict, fixed: float | None = None) -> float:
+        """Warm the renderer up and pick one light level for the whole clip; refuse to go on without a real picture."""
+        self.scene.set_pose(frame)
+        gain, img = fixed or 1.0, None
+        self.scene.set_gain(gain)
+        beat("compiling shaders", 600)
+        for _ in range(20):
+            self.app.update()
+        for k in range(10):
+            img = self.shoot(32)
+            if img is None:
+                beat(f"warm-up {k}: no picture yet", 600)
+                self.app.update()
                 continue
-            arr = np.asarray(rgba)
-            if arr.ndim == 3 and arr.shape[2] >= 3:
-                pil_img = Image.fromarray(arr[:, :, :3].astype(np.uint8), mode="RGB")
-                imgs.append(annotate_panel(pil_img, title, fr, accent, PLANT_PEAK_CAP_KW))
-        return imgs
+            luma, clipped = float(img.mean()), float((img.min(axis=2) >= 250).mean())
+            beat(f"warm-up {k}: mean={luma:.1f} spread={img.std():.1f} clipped={clipped:.3f} gain={gain:.3f}", 600)
+            if (abs(luma - TARGET_LUMA) < 4 and clipped < 0.05) or (fixed and k >= 2):
+                break
+            if not fixed and k < 9:
+                gain = float(np.clip(gain * (0.75 if clipped >= 0.05 else np.clip((TARGET_LUMA / max(luma, 1.0)) ** 1.5, 0.2, 5.0)), 0.01, 100.0))
+                self.scene.set_gain(gain)
+        self.mem = int(nvidia_smi("memory.used")[self.gpu][0]) - self.mem0
+        if img is None or img.std() < 6:
+            say("FATAL: the renderer returned an empty or flat picture")
+            os._exit(24)
+        if self.mem < 500:
+            say(f"FATAL: Isaac Sim is not running on the assigned GPU {self.gpu}; stopping to leave other GPUs alone")
+            os._exit(25)
+        return gain
 
-    lf = trajs["safe_lqr"]["frames"]
-    rf = trajs["ppo_eco_safe"]["frames"]
-    print(f"[IsaacSim] Rendering {len(lf)} LQR frames + {len(rf)} Residual-PPO frames via RTX...", flush=True)
-    l_imgs = capture_sequence(lf, f"Industrial L-Path LQR (Cycle {trajs['safe_lqr']['cycle_s']}s)", (245, 158, 11))
-    r_imgs = capture_sequence(rf, f"SteelCrane-ResidualPPO (Cycle {trajs['ppo_eco_safe']['cycle_s']}s)", (34, 211, 238))
+    def draw(self, frames: list[dict], folder: Path, subframes: int = SUBFRAMES, first: int = 0) -> float:
+        """Draw every frame that is not saved yet. Files appear under their final name only when complete."""
+        folder.mkdir(parents=True, exist_ok=True)
 
-    # Composite side-by-side NVIDIA Isaac Sim RTX animation frames!
-    n_tot = max(len(l_imgs), len(r_imgs))
-    combined = []
-    for i in range(n_tot):
-        li = l_imgs[min(i, len(l_imgs) - 1)]
-        ri = r_imgs[min(i, len(r_imgs) - 1)]
-        canvas = Image.new("RGB", (W * 2 + 8, H), (5, 9, 20))
-        canvas.paste(li, (0, 0))
-        canvas.paste(ri, (W + 8, 0))
-        combined.append(canvas)
+        def save(img, path):
+            tmp = path.with_name("." + path.name)
+            Image.fromarray(img).save(tmp, format="PNG", compress_level=1)
+            os.replace(tmp, path)
 
-    # Save crisp high-res PNG keyframes (mid-flight + final landed!)
-    if combined:
-        combined[len(combined) // 2].save(out_dir / "isaac_sim_keyframe_mid.png")
-        combined[-1].save(out_dir / "isaac_sim_keyframe_end.png")
-        # Pause 10 frames at end before looping
-        gif_frames = [im.resize((1280, 360), Image.Resampling.LANCZOS).quantize(colors=224, method=Image.Quantize.FASTOCTREE) for im in (combined + [combined[-1]] * 10)]
-        gif_path = out_dir / "isaac_sim_rtx_comparison.gif"
-        gif_frames[0].save(
-            gif_path,
-            save_all=True,
-            append_images=gif_frames[1:],
-            duration=130,
-            loop=0,
-            optimize=True,
-        )
-        print(f"[IsaacSim] Saved RTX GIF: {gif_path} ({gif_path.stat().st_size / 1024:.1f} KB)", flush=True)
+        todo = [i for i in range(len(frames)) if not (folder / f"{i:05d}.png").exists()]
+        beat(f"drawing {len(todo)} of {len(frames)} steps into {folder.name}", 180)
+        t = time.perf_counter()
+        with ThreadPoolExecutor(4) as pool:
+            jobs = []
+            for n, i in enumerate(todo):
+                self.scene.set_pose(frames[i])
+                img = self.shoot(subframes if n else 64)  # settle once after the jump in the motion
+                beat(limit=180)
+                if img is None or img.std() < 6:
+                    say(f"{folder.name} step {i}: no usable picture")
+                    continue
+                jobs.append(pool.submit(save, img, folder / f"{i:05d}.png"))
+                if n % 100 == 0:
+                    beat(f"{folder.name} {i + 1}/{len(frames)} mean={img.mean():.1f}", 180)
+            for j in jobs:
+                j.result()
+        return (time.perf_counter() - t) / max(1, len(todo))
 
-    elapsed = time.perf_counter() - t0
+    def describe(self) -> dict:
+        import omni.kit.app
+        from isaacsim.core.version import get_version
+
+        version, (driver, gpu) = get_version()[0], nvidia_smi("driver_version,name")[self.gpu]
+        return {
+            "engine": f"NVIDIA Isaac Sim {version}, headless RTX", "isaac_sim_version": version,
+            "isaac_sim_package": importlib.metadata.version("isaacsim"),
+            "kit_build": getattr(omni.kit.app.get_app(), "get_build_version", lambda: None)(),
+            "driver_version": driver, "gpu_name": gpu, "gpu_memory_used_mib": self.mem,
+            "render_mode": self.settings.get("/rtx/rendermode"),
+        }
+
+
+def render() -> None:
+    data, state = load_runs(), WORK / "render_state.json"
+    old = json.loads(state.read_text()) if state.exists() else {}
+    studio = Studio(data)
+    studio.renderer(RENDERER, SUBFRAMES)
+    ppo = data["runs"]["ppo"]["frames"]
+    gain = studio.expose(ppo[len(ppo) // 2], old.get("gain"))  # after a crash the clip keeps its light level
+    WORK.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"gain": gain}))
+    per_frame = {tag: round(studio.draw(run["frames"], WORK / tag), 3) for tag, run in data["runs"].items()}
+    info = {**studio.describe(), "geometry_check": studio.scene.measure([r["frames"] for r in data["runs"].values()]), "light_gain": round(gain, 3), "subframes": SUBFRAMES, "drawn_at_px": SIZE * OVERSAMPLE,
+            "camera": {"name": CAMERA, **studio.cameras[CAMERA]}, "stand_top_m": studio.scene.stand_top, "seconds_per_frame": per_frame}
+    state.write_text(json.dumps({"gain": gain, "info": info}))
+    say(f"all steps drawn, seconds per frame {per_frame}")
+    faulthandler.cancel_dump_traceback_later()
+    studio.app.close()
+
+
+# ---------------------------------------------------------------- stage 3: video
+def load_box(f: dict, c: dict) -> tuple[int, int, int, int]:
+    """Pixel rectangle around the ropes and the coil in one frame, seen by camera c."""
+    pos, fwd = np.array(c["pos"], float), np.array(c["at"], float) - np.array(c["pos"], float)
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, (0, 0, 1.0))
+    right /= np.linalg.norm(right)
+    p = np.array([(f["x"] + s, f["y"] + u, BRIDGE_Z - 0.4) for s in (-0.3, 0.3) for u in (-0.4, 0.4)]
+                 + [(f["px"] + s * COIL_RADIUS, f["py"] + u, f["pz"] + w * COIL_RADIUS) for s in (-1, 1) for u in (-0.9, 0.9) for w in (-1, 1)]) - pos
+    k = SIZE / 2 / math.tan(math.radians(c["fov"]) / 2) / (p @ fwd)
+    x, y = SIZE / 2 + k * (p @ right), SIZE / 2 - k * (p @ np.cross(right, fwd))
+    return max(0, int(x.min()) - 4), max(0, int(y.min()) - 4), min(SIZE, int(x.max()) + 5), min(SIZE, int(y.max()) + 5)
+
+
+def encode_clip(files: list[Path], frames: list[dict], camera: dict, mp4: Path, max_mb: float = MAX_MB) -> dict:
+    """H.264 that every browser plays: yuv420p, BT.709, index at the front, no reordered frames, best quality below max_mb.
+    The result is read back and checked: frame count, timing, keyframes, and that every frame shows its own step."""
+    import imageio_ffmpeg
+
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    raw = [np.asarray(Image.open(f).convert("RGB")) for f in files]
+
+    def run(crf: int, target: Path) -> int:
+        cmd = [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{SIZE}x{SIZE}", "-framerate", str(FPS), "-i", "-",
+               "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p",
+               "-c:v", "libx264", "-preset", "slower", "-crf", str(crf), "-profile:v", "high", "-g", str(KEY_EVERY), "-bf", "0", "-threads", "8",
+               "-x264-params", "aq-mode=3:deblock=-1,-1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+               "-map_metadata", "-1", "-movflags", "+faststart", str(target)]
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        for a in raw:
+            p.stdin.write(a.tobytes())
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError("ffmpeg failed")
+        return target.stat().st_size
+
+    sizes, crf, limit = {}, 26, max_mb * 1e6
+    while crf not in sizes:  # one step of 6 roughly halves the size; stop at the lowest value that fits
+        sizes[crf] = run(crf, mp4.with_suffix(f".crf{crf}.mp4"))
+        say(f"{mp4.name}: crf {crf} gives {sizes[crf] / 1e6:.2f} MB, limit {max_mb:g} MB")
+        fits, over = [c for c in sizes if sizes[c] <= limit], [c for c in sizes if sizes[c] > limit]
+        guess = min(40, max(16, math.ceil(crf + 6 * math.log2(sizes[crf] / limit))))
+        if fits and over:
+            guess = min(max(guess, max(over) + 1), min(fits))
+        elif guess == crf:
+            guess = crf - 1 if fits else crf + 1
+        crf = guess
+    crf = min(c for c in sizes if sizes[c] <= limit)
+    for c in sizes:
+        f = mp4.with_suffix(f".crf{c}.mp4")
+        os.replace(f, mp4) if c == crf else f.unlink()
+
+    log = subprocess.run([ff, "-hide_banner", "-i", str(mp4), "-vf", "showinfo", "-f", "null", "-"], capture_output=True, text=True).stderr
+    rows = re.findall(r"\bn:\s*(\d+) pts:\s*\S+\s+pts_time:(\S+).*?iskey:(\d)", log)
+    times, keys = [float(t) for _, t, _ in rows], [int(n) for n, _, k in rows if k == "1"]
+    dec = subprocess.Popen([ff, "-loglevel", "error", "-i", str(mp4), "-vf", "scale=in_color_matrix=bt709:in_range=tv:out_range=pc:flags=accurate_rnd+full_chroma_int",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    db = lambda a, b: 10 * math.log10(255 ** 2 / max(1e-6, float(((a - b) ** 2).mean())))
+    whole, near_load, sharp, order = [], [], [], []
+    for k, src in enumerate(raw):
+        a, b = np.frombuffer(dec.stdout.read(SIZE * SIZE * 3), np.uint8).reshape(SIZE, SIZE, 3).astype(np.float32), src.astype(np.float32)
+        x0, y0, x1, y1 = load_box(frames[k], camera)
+        ca, cb = a[y0:y1, x0:x1], b[y0:y1, x0:x1]
+        whole.append(db(a, b)), near_load.append(db(ca, cb))
+        sharp.append(float(np.abs(np.diff(ca, axis=1)).mean() / np.abs(np.diff(cb, axis=1)).mean()))  # 1.0 = edges as strong as in the drawing
+        other = raw[k - 5] if k >= 5 else raw[k + 5]
+        order.append(db(ca, cb) >= db(ca, other[y0:y1, x0:x1].astype(np.float32)) - 1.5)  # 1.5 dB: frames at rest look alike
+    dec.stdout.close(), dec.wait()
+    head = mp4.read_bytes()
+    checks = {
+        "frames": len(rows) == len(files), "timing": all(abs(t - k / FPS) < 1e-3 for k, t in enumerate(times)),
+        "keyframes": bool(keys[0] == 0 and max(np.diff([*keys, len(rows)])) <= KEY_EVERY), "yuv420p": "yuv420p" in log and "h264" in log,
+        "faststart": 0 < head.find(b"moov") < head.find(b"mdat"), "picture": min(whole) > 28, "every_frame_shows_its_step": all(order),
+        "size": len(head) <= limit,
+    }
+    lo_mean = lambda v: [round(min(v), 2), round(float(np.mean(v)), 2)]
+    info = {"file": mp4.name, "frames": len(rows), "fps": FPS, "duration_s": round(len(rows) / FPS, 2), "bytes": len(head), "crf": crf, "keyframe_every": KEY_EVERY,
+            "psnr_db_min_mean": lo_mean(whole), "psnr_db_ropes_and_coil_min_mean": lo_mean(near_load), "edge_strength_ropes_and_coil_min_mean": lo_mean(sharp),
+            "checks": checks, "sha256": hashlib.sha256(head).hexdigest()}
+    say(f"{mp4.name}: {info}")
+    if not all(checks.values()):
+        raise RuntimeError(f"{mp4.name} failed its checks: {checks}")
+    return info
+
+
+def encode() -> None:
+    data, videos, info = load_runs(), {}, json.loads((WORK / "render_state.json").read_text())["info"]
+    VIDEOS.mkdir(parents=True, exist_ok=True)
+    for tag, run in data["runs"].items():
+        frames = run["frames"]
+        files = [WORK / tag / f"{i:05d}.png" for i in range(len(frames))]
+        missing = [f.name for f in files if not f.exists()]
+        if missing:
+            raise SystemExit(f"{tag}: {len(missing)} steps were not drawn, first {missing[0]}")
+        still = min(range(len(frames)), key=lambda i: abs(frames[i]["px"] - 12.0))  # the coil in the air next to the furnace
+        Image.open(files[still]).convert("RGB").save(VIDEOS / f"isaac_{tag}.jpg", quality=90, subsampling=0, optimize=True)
+        videos[tag] = {**encode_clip(files, frames, info["camera"], VIDEOS / f"isaac_{tag}.mp4"), "still": f"isaac_{tag}.jpg", "still_step": still, "still_time_s": round(still / FPS, 2)}
     meta = {
-        "engine": "NVIDIA Isaac Sim 5.0.0 (Headless RTX RayTracedLighting)",
-        "frames_lqr": len(l_imgs),
-        "frames_ppo": len(r_imgs),
-        "resolution_per_panel": [W, H],
-        "render_elapsed_s": round(elapsed, 1),
-        "scenario": scenario,
-        "lqr_summary": {k: v for k, v in trajs["safe_lqr"].items() if k != "frames"},
-        "ppo_summary": {k: v for k, v in trajs["ppo_eco_safe"].items() if k != "frames"},
+        **info, "resolution": [SIZE, SIZE], "video_time_equals_simulation_time": True, "videos": videos, "motion_source": MOTION,
+        "cutaway": "the near-side columns and runway are left out so that they do not hide the coil and its ropes",
+        **{k: data[k] for k in ("model_name", "model_sha256", "model", "same_model_as_page", "scenario", "time_limit_s")}, "peak_cap_kw": PLANT_PEAK_CAP_KW,
+        "runs": {t: {k: v for k, v in r.items() if k != "frames"} for t, r in data["runs"].items()}, "complete": True,
     }
-    (out_dir / "isaac_sim_verified.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    sim_app.close()
-    return meta
-
-
-def main() -> None:
-    out_dir = Path(os.environ["OUT"])
-    profiles_path = Path(__file__).resolve().parent / "factory_profiles.npz"
-    ckpt_path = out_dir / "ppo_eco_safe_best.pt"
-    assert ckpt_path.exists(), f"Missing trained checkpoint: {ckpt_path}"
-
-    # Real held-out Gwangyang DAEWOO Steel On-Peak test scenario (21/11/2018 11:30, 385 kW base, 20t coil)
-    scenario = {
-        "date": "21/11/2018 11:30",
-        "load_type": "Maximum_Load",
-        "base_power_kw": 385.0,
-        "tou_krw_kwh": 232.8,
-        "load_id": 2,
-        "coil_mass_kg": 20_000.0,
-        "start_xyz": [5.5, 6.8, 3.8],
-        "goal_xyz": [30.5, 14.8, 3.8],
-        "init_sway_deg": [1.8, -1.2],
-        "updraft_gain": 1.1,
-    }
-    trajs = rollout_for_isaac(profiles_path, ckpt_path, scenario, stride=4)
-    render_with_isaac_sim(trajs, scenario, out_dir)
+    (VIDEOS / "render_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    say("videos, stills and render_meta.json are complete")
 
 
 if __name__ == "__main__":
-    main()
+    stage = sys.argv[1] if len(sys.argv) > 1 else ""
+    if stage == "rollout" and len(sys.argv) == 3:
+        rollout(Path(sys.argv[2]))
+    elif stage in ("render", "encode"):
+        {"render": render, "encode": encode}[stage]()
+    else:
+        raise SystemExit(__doc__)

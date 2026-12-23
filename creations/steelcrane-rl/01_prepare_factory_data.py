@@ -52,7 +52,7 @@ def main() -> None:
     df["tou_id"] = [p[0] for p in tou_pairs]
     df["tou_krw_kwh"] = [p[1] for p in tou_pairs]
 
-    # Map real Load_Type -> integer id and physically calibrated steel coil mass distribution
+    # Map the recorded Load_Type -> integer id (the simulator draws an assumed coil mass for each)
     load_map = {"Light_Load": 0, "Medium_Load": 1, "Maximum_Load": 2}
     df["load_id"] = df["Load_Type"].map(load_map).astype(np.int32)
 

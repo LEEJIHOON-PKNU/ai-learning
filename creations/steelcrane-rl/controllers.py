@@ -136,9 +136,9 @@ class ResBlock(nn.Module):
 
 
 class CraneActorCritic(nn.Module):
-    """Smart-VFD Supervisory Deep RL Actor-Critic (Isaac Lab / Industrial VFD Architecture).
+    """Actor-critic network whose three outputs set limits in a fixed LQR-based motion formula.
 
-    Architecture (deployed on real Siemens/ABB Smart-VFD steelworks cranes):
+    Structure:
         (u_xy, u_arc, u_hoist) = pi_PPO(obs)
         v_ref(s) = SmartVFD_TrajectoryPlanner(obs, u_xy, u_arc, u_hoist)
         a_cmd(s) = SmartVFD_ActiveAntiSway(v_ref(s), obs)

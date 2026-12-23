@@ -1,8 +1,7 @@
-"""NVIDIA Isaac Lab DirectRLEnv Adapter for SteelCrane-IsaacRL.
+"""Helpers for bringing SteelCrane-IsaacRL into NVIDIA Isaac Lab.
 
-Drop-in wrapper showing how the trained SteelCrane-PPO checkpoint (`ppo_eco_safe_best.pt`)
-and calibrated Daewoo Steel factory telemetry attach to NVIDIA Isaac Lab (PhysX 5 GPU).
-Requires an Isaac Sim / Isaac Lab workstation (`omni.isaac.lab` or `isaaclab`).
+A checkpoint loader, and the mapping between the joints in `gantry_crane.urdf` and the state of our own
+PyTorch simulator. This is not an Isaac Lab environment: training and evaluation use `steel_crane_env.py`.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ import torch
 
 
 def load_trained_steelcrane_policy(checkpoint_path: str, device: str = "cuda:0"):
-    """Load the pknu-gpu trained Residual Actor-Critic policy for Isaac Sim inference."""
+    """Load a trained actor-critic policy from a checkpoint."""
     from controllers import CraneActorCritic
 
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
