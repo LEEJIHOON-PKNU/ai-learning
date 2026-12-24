@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<robot name="steelworks_overhead_crane">
+  <link name="world"/>
+
+  <link name="bridge_girder">
+    <inertial>
+      <mass value="38000.0"/>
+      <origin xyz="0 11.00 14.00"/>
+      <inertia ixx="120000" ixy="0" ixz="0" iyy="85000" iyz="0" izz="140000"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 11.00 14.00"/>
+      <geometry><box size="1.35 22.00 1.05"/></geometry>
+    </visual>
+  </link>
+
+  <joint name="bridge_x" type="prismatic">
+    <parent link="world"/>
+    <child link="bridge_girder"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="1.5" upper="34.5" effort="220000" velocity="3.20"/>
+  </joint>
+
+  <link name="trolley_carriage">
+    <inertial>
+      <mass value="7500.0"/>
+      <origin xyz="0 0 13.35"/>
+      <inertia ixx="4200" ixy="0" ixz="0" iyy="4200" iyz="0" izz="6000"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 13.35"/>
+      <geometry><box size="2.2 2.0 0.85"/></geometry>
+    </visual>
+  </link>
+
+  <joint name="trolley_y" type="prismatic">
+    <parent link="bridge_girder"/>
+    <child link="trolley_carriage"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="1.5" upper="20.5" effort="95000" velocity="2.40"/>
+  </joint>
+
+  <link name="sway_gimbal_x">
+    <inertial><mass value="50.0"/><inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/></inertial>
+  </link>
+
+  <joint name="sway_theta_x" type="revolute">
+    <parent link="trolley_carriage"/>
+    <child link="sway_gimbal_x"/>
+    <origin xyz="0 0 13.10"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.75" upper="0.75" effort="0" velocity="2.5"/>
+    <dynamics damping="180.0"/>
+  </joint>
+
+  <link name="sway_gimbal_y">
+    <inertial><mass value="50.0"/><inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/></inertial>
+  </link>
+
+  <joint name="sway_theta_y" type="revolute">
+    <parent link="sway_gimbal_x"/>
+    <child link="sway_gimbal_y"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.75" upper="0.75" effort="0" velocity="2.5"/>
+    <dynamics damping="180.0"/>
+  </joint>
+
+  <link name="steel_coil_payload">
+    <inertial>
+      <mass value="16000.0"/>
+      <inertia ixx="11000" ixy="0" ixz="0" iyy="8800" iyz="0" izz="11000"/>
+    </inertial>
+    <visual>
+      <origin rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="1.05" length="1.65"/></geometry>
+    </visual>
+    <collision>
+      <geometry><sphere radius="1.05"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="hoist_cable_L" type="prismatic">
+    <parent link="sway_gimbal_y"/>
+    <child link="steel_coil_payload"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="2.50" upper="11.50" effort="320000" velocity="1.00"/>
+  </joint>
+</robot>
