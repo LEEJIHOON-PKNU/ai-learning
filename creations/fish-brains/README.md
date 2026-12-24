@@ -2,7 +2,7 @@
 
 상어가 있는 수조에서 먹이를 찾는 물고기에게 서로 다른 신경망을 뇌로 넣고, 어느 구조가 더 잘 살아남는지 비교했습니다.
 
-**[시연 화면 열기](https://pknu-leejihoon.github.io/ai-learning/creations/fish-brains/)**
+**[시연 화면 열기](https://leejihoon-pknu.github.io/ai-learning/creations/fish-brains/)**
 
 ## 결과
 
