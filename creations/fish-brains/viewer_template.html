@@ -1,0 +1,32 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>물고기 뇌 대결</title>
+<style>
+body{margin:0;background:#07202b;color:#e3eef0;font:16px/1.55 "Pretendard","Malgun Gothic",sans-serif}
+main{max-width:1320px;margin:auto;padding:24px 20px 60px}h1{font-size:30px;margin:0}p{color:#a9c2c8;margin:4px 0 16px;max-width:70ch}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}button{font:inherit;color:inherit;background:#12394a;border:1px solid #2b5b6d;border-radius:6px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#f2b84b;color:#1c1605;border-color:#f2b84b}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}input{flex:1;min-width:140px;accent-color:#f2b84b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
+.head{display:flex;justify-content:space-between;padding:0 2px 4px;font-variant-numeric:tabular-nums}.head b{font-size:18px}
+canvas{width:100%;display:block;border-radius:6px;background:#0d3444}h2{margin:34px 0 4px;font-size:22px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 12px;border-bottom:1px solid #1d4657;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:#a9c2c8;font-weight:500}small{color:#a9c2c8}
+</style><main><h1>물고기 뇌 대결</h1><p>같은 수조, 같은 상어, 같은 학습량. 뇌 구조만 다릅니다. 노란 물고기가 먹이(초록)를 찾고 상어(빨강)를 피합니다.</p>
+<div class="bar"><button id="play">멈춤</button><button id="init" aria-pressed="false">학습 전</button><button id="last" aria-pressed="true">학습 후</button><button id="speed">1배속</button><input id="t" type="range" min="0" value="0" aria-label="재생 위치"></div>
+<div class="grid" id="grid"></div><h2>성적표</h2><p>학습에 쓰지 않은 수조 128개, 물고기 2,048마리로 잰 값입니다. <span id="note"></span></p><div class="scroll"><table id="tab"></table></div></main>
+<script>
+const DATA=/*DATA*/null,$=i=>document.getElementById(i),names=Object.keys(DATA.plays);let t=0,on=true,when="last",sp=1;
+const cards=names.map(n=>{const d=document.createElement("div");d.innerHTML=`<div class="head"><b>${n}</b><span></span></div><canvas width="800" height="500"></canvas>`;$("grid").append(d);return{n,s:d.querySelector("span"),c:d.querySelector("canvas").getContext("2d")}});
+const T=DATA.plays[names[0]].last.frames.length;$("t").max=T-1;
+function body(c,x,y,a,l,col){c.save();c.translate(x,y);c.rotate(a);c.fillStyle=col;c.beginPath();c.ellipse(0,0,l,l*.45,0,0,7);c.fill();c.beginPath();c.moveTo(-l*.7,0);c.lineTo(-l*1.6,-l*.5);c.lineTo(-l*1.6,l*.5);c.fill();c.restore()}
+function draw(){const f=Math.floor(t);$("t").value=f;for(const k of cards){const p=DATA.plays[k.n][when]||DATA.plays[k.n].last,F=p.frames[f],c=k.c,z=.5;c.clearRect(0,0,800,500);
+c.fillStyle="#345866";p.r.forEach((r,i)=>{c.beginPath();c.arc(p.rock[2*i]*z,p.rock[2*i+1]*z,r*z,0,7);c.fill()});
+c.fillStyle="#7fd18b";for(let i=0;i<F[5].length;i+=2){c.beginPath();c.arc(F[5][i]*z,F[5][i+1]*z,4,0,7);c.fill()}
+F[1].forEach((a,i)=>{if(F[2][i])body(c,F[0][2*i]*z,F[0][2*i+1]*z,a/100,9,"#f2b84b")});F[4].forEach((a,i)=>body(c,F[3][2*i]*z,F[3][2*i+1]*z,a/100,19,"#ef6a5b"));
+k.s.textContent=`생존 ${F[2].reduce((a,b)=>a+b)}/${F[2].length} · 먹이 ${F[6]}`}}
+let lt=0;function loop(n){const dt=Math.min(n-lt,100);lt=n;if(on){t=Math.min(T-1,t+dt*.03*sp);if(t>=T-1){on=false;$("play").textContent="다시"}draw()}requestAnimationFrame(loop)}
+$("play").onclick=()=>{if(t>=T-1)t=0;on=!on;$("play").textContent=on?"멈춤":"재생";draw()};$("speed").onclick=()=>{sp=sp==4?1:sp*2;$("speed").textContent=sp+"배속"};$("t").oninput=e=>{t=+e.target.value;draw()};
+for(const w of["init","last"])$(w).onclick=()=>{when=w;$("init").setAttribute("aria-pressed",w=="init");$("last").setAttribute("aria-pressed",w=="last");draw()};
+const cols=[["끝까지 생존","상어2","survive",1],["평균 생존 시간","상어2","life",1],["먹이/마리","상어2","food",0],["상어 4마리일 때 생존 시간","상어4","life",1],["기억 껐을 때 생존 시간","기억끔","life",1]],fm=(v,p)=>p?(100*v).toFixed(1)+"%":v.toFixed(2);
+let h="<tr><th>뇌</th><th>파라미터</th>"+cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
+for(const n of[...Object.keys(DATA.base),...DATA.kinds]){const rs=DATA.base[n]?[{test:DATA.base[n]}]:DATA.runs.filter(r=>r.kind==n);if(!rs.length)continue;
+h+=`<tr><td>${n}</td><td>${rs[0].params?.toLocaleString()??"–"}</td>`+cols.map(([_,e,m,p])=>{if(!rs[0].test[e]||(n=="MLP"&&e=="기억끔"))return"<td>–</td>";const v=rs.map(r=>r.test[e][m]),a=v.reduce((x,y)=>x+y)/v.length;return`<td>${fm(a,p)}${v.length>1?`<br><small>${fm(Math.min(...v),p)}~${fm(Math.max(...v),p)}</small>`:""}</td>`}).join("")+"</tr>"}
+$("tab").innerHTML=h;const ns=new Set(DATA.runs.map(r=>r.seed)).size;$("note").textContent=ns>1?`시드 ${ns}개의 평균이고, 작은 글씨는 최소~최대입니다.`:"시드 1개의 중간 결과라 순위가 바뀔 수 있습니다.";draw();requestAnimationFrame(loop);
+</script></html>
