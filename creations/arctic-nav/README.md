@@ -1,23 +1,32 @@
-# ArcticNav-Busan — 해양수도 부산 · 2026 북극항로 AI 시범운항 & 수온·경제성 통합 플랫폼
+# ArcticNav-Busan — 북극항로 AI 경로 예측 및 부산항 경제성 시뮬레이터
 
-**NOAA OISST v2.1 26년 실측 위성 데이터(2001–2026, 0.25°)**, **Course Dataset #2: NOAA/NSIDC G02202 V6 CDR(GCOM-W1/AMSR2 25km) 102일 이중 위성 교차검증**, **RTX 5060 GPU 3-모델 딥러닝 앙상블**, **3D 시공간 유빙회피 항로 최적화**, 그리고 **부산항 중심 북극항로 경제성(BEP)·항만서비스 3.0 파급효과**를 하나의 오프라인 단일 페이지 인터랙티브 웹 앱(`index.html`)으로 통합한 해양 AI PoC 프로젝트입니다.
+26년치 위성 해빙·수온 데이터(NOAA OISST v2.1, 2001–2026)로 북극항로 해빙 변화를 예측하고, 동적 유빙 회피 항로와 부산항 손익분기점(BEP)을 오프라인 단일 웹 앱(`index.html`)으로 통합한 프로젝트입니다.
 
----
+## 핵심 결과
 
-## 시스템 아키텍처 (5-Stage Pipeline)
+### 1. 해빙 예측 및 이중 위성 검증 (RTX 5060 · 2025 미학습 테스트셋)
 
-| 단계 | 스크립트 | 핵심 역할 | 주요 산출물 |
-| :--- | :--- | :--- | :--- |
-| **0** | `config.py` | 격자 좌표(`192×784` 항로 / `96×736` 북극 ML), 6대 병목 해협, 팬스타 아크로호 제원 정의 | 공통 상수 모듈 |
-| **1** | `01_fetch_data.py` | NOAA PSL THREDDS OISST v2.1 (2001–2026 일별 해빙·수온 및 부산 근해 수온) 자동 수집 | `data/raw/*.nc` |
-| **2** | `02_preprocess.py`<br>`02b_nsidc_crossval.py` | 누수 없는(Leak-Free) 분할(≤2022 학습 / 2023–24 검증 / 2025–26 테스트), BFS 해협 연결성 검증, **부산 vs 북극 수온 비교 분석**, **NOAA/NSIDC G02202 V6 CDR 102일 이중 위성 교차검증** | `data/processed/arctic_ml.npz`<br>`data/processed/routing_grid.npz`<br>`data/processed/dataset_meta.json`<br>`data/processed/sst_comparison.json`<br>`data/processed/nsidc_crossval.json` |
-| **3** | `models.py`<br>`03_train_models.py` | **RTX 5060 GPU** AMP 학습: 3종 딥러닝(`ResUNet-SE`, `ConvGRU-UNet`, `Dual-ConvNeXt-UNet`) + 최적 가중 앙상블 + **SST Feature Ablation** + 불확실성 보정 | `outputs/eval_metrics.json`<br>`outputs/predictions_2026.npz` |
-| **4** | `bep_model.py`<br>`04_route_and_bep.py` | 16-연결 구면 시공간 A* 유빙회피 항로(`Static` / `AI-Dynamic` / `Eco` / `Oracle`), 26년 무쇄빙 캘린더, **2026 적자 재현(-40억/-78억)·BEP·화물 시간가치·동아시아 5대 항만 경쟁력·부산항 2040 파급효과** | `outputs/routing_results.json`<br>`outputs/navigable_windows.json`<br>`outputs/bep_analysis.json` |
-| **5** | `05_build_dashboard.py` | 위 산출물을 **외부 CDN 0개, 100% 오프라인 자립형 단일 페이지 인터랙티브 웹 앱(`index.html`)**으로 컴파일 | `index.html` |
+| 평가 항목 | 비교 기준 | 결과 |
+|---|---|---|
+| +14일 해빙 예측 오차 (RMSE) | 출항일 지속성(`0.1702`) vs 3종 딥러닝 앙상블(`0.1196`) | 오차 **29.7% 절감** |
+| 수온(SST) 결합 효과 (Ablation) | 해빙 단독(`0.1008`) vs 해빙+수온(`0.0878`) | +14일 RMSE **12.85% 절감** |
+| 이중 위성 교차검증 (102일) | NOAA OISST v2.1 vs NSIDC G02202 V6 CDR (25km) | 상관계수 **r = 0.948**, 개방 일치율 **97.4%** |
 
----
+### 2. 2026 시범운항 경로 및 부산항 경제성
 
-## 실행 방법 (Windows PowerShell)
+| 구분 | 정적 항로 (`Static`) | AI 동적 우회 (`AI-Dynamic`) | 비고 |
+|---|---:|---:|---|
+| 왕복 운항 일수 | 40.1일 | **38.0일** | 유빙 우회로 **2.1일 단축** |
+| 최대 조우 해빙 농도 | 75.0% | **0.0%** | 유빙 조우 구간 회피 |
+| 연료 소모량 / CO2 | 2,162.3t / 6,857.2t | **2,091.2t / 6,628.9t** | 연료 **71.1t 절감** |
+
+- **부산항 손익분기점(BEP)**: 2026 시범운항 적자(`-40억` / `-78억`) 원인을 소형선(2,700 TEU)·복항 화물 부족으로 재현하고, 선박 크기·복항 화물 비율·화물 단가별 흑자 전환 조건을 계산합니다.
+- **동아시아 5대 항만 경쟁력**: 수에즈 대비 거리 절감(**30.7%**)과 환적 비용·피더망을 합산한 허브 평가에서 **부산항 신항이 종합 1위(94.3점)**를 기록했습니다.
+
+## 바로 실행하기
+
+- **대시보드 바로 보기**: 별도 서버나 인터넷 연결 없이 브라우저에서 `index.html`을 열면 바로 작동합니다(외부 CDN 0개).
+- **전체 파이프라인 재현 (Windows PowerShell)**:
 
 ```powershell
 # 1. NOAA OISST v2.1 26년치 위성 데이터 수집
@@ -36,21 +45,26 @@ C:\ocean-ai\.venv\Scripts\python.exe C:\ocean-ai\work\creations\arctic-nav\04_ro
 C:\ocean-ai\.venv\Scripts\python.exe C:\ocean-ai\work\creations\arctic-nav\05_build_dashboard.py
 ```
 
-### 프론트엔드 단독 무결성 검증 (`--mock-test`)
-실제 학습·라우팅 산출물 생성 전에도 HTML 용량, 오프라인 Zero-CDN 준수, JSON 구조, JS 문법 균형을 즉시 검증할 수 있습니다 (임시 파일 자동 삭제):
+산출물 생성 전 프론트엔드 단독 무결성 검증(용량, Zero-CDN, JSON·JS 문법)은 아래 명령으로 실행합니다.
 
 ```powershell
 C:\ocean-ai\.venv\Scripts\python.exe C:\ocean-ai\work\creations\arctic-nav\05_build_dashboard.py --mock-test
 ```
 
----
+## 파이프라인 및 파일 구조
 
-## 인터랙티브 웹 앱 (`index.html`) 구성 및 사용 가이드
+| 단계 | 파일 | 역할 | 주요 산출물 |
+|---|---|---|---|
+| **0** | `config.py` | 격자(`192×784` 항로 / `96×736` 북극 ML), 6대 병목 해협, 선박 제원 정의 | 공통 상수 모듈 |
+| **1** | `01_fetch_data.py` | NOAA OISST v2.1 (2001–2026 일별 해빙·수온) 자동 수집 | `data/raw/*.nc` |
+| **2** | `02_preprocess.py`, `02b_nsidc_crossval.py` | 연도별 분할(≤2022 학습 / 2023–24 검증 / 2025–26 테스트), 부산·북극 수온 비교, NSIDC 102일 교차검증 | `data/processed/*.npz`, `*.json` |
+| **3** | `models.py`, `03_train_models.py` | `ResUNet-SE`, `ConvGRU-UNet`, `Dual-ConvNeXt-UNet` 학습, 가중 앙상블, SST Ablation | `outputs/eval_metrics.json`, `predictions_2026.npz` |
+| **4** | `bep_model.py`, `04_route_and_bep.py` | 시공간 A* 항로(`Static` / `AI-Dynamic` / `Eco` / `Oracle`), 26년 통항 캘린더, BEP·항만 경쟁력 계산 | `outputs/routing_results.json`, `bep_analysis.json` |
+| **5** | `05_build_dashboard.py` | 분석 산출물을 단일 오프라인 웹 앱으로 번들링 | `index.html` |
 
-별도 웹 서버 없이 Chrome 또는 Edge에서 `C:\ocean-ai\work\creations\arctic-nav\index.html` 파일을 더블클릭(`file:///...`)하면 즉시 오프라인으로 실행됩니다. 상단 고정 내비게이션(`예상 항로 지도 · 수온 비교 · AI 예측 근거 · 부산항 경제성`) 또는 자연스러운 세로 스크롤로 전체 분석을 탐색할 수 있습니다.
+## 웹 앱(`index.html`) 화면 구성
 
-- **단일 페이지 4개 핵심 섹션 (결론 중심 구성)**:
-  1. **01 · 예상 항로 지도 (`#map`)**: 페이지 진입 즉시 노출되는 2026 시범운항 인터랙티브 해도. **출항(부산→유럽 8/22~) / 귀항(유럽→부산 9/20~)** 전환, **지나온 실항적(실선)**과 **앞으로 갈 AI 예상 우회 경로(애니메이션 점선·방향 화살표·`D+5/10/14` 마커)**, **기존 정적 항로의 `⚠ 유빙 조우` 핀**을 실시간 비교 (+ 상세 모달: 7~10월 출항일별 비교 & 불확실성/오차 레이어)
-  2. **02 · 수온 비교 (`#sst`)**: 부산 앞바다 vs 북극 핵심 해역 26년 하계 수온 추세(해역 클릭 Solo 강조), 극지 증폭 배수(°C/10년), 2026 동서 수온 편차 (+ 상세 모달: **이중 위성 교차검증(NOAA OISST v2.1 vs NSIDC G02202 V6 CDR)** · 26년 무쇄빙 통항 캘린더 & 2030 추천 스케줄)
-  3. **03 · AI 예측 근거 (`#ai`)**: 수온(SST) 결합 시 장기 예측 오차 절감 효과(Ablation)와 RTX 5060 3종 GPU 모델·앙상블 비교 (+ 상세 모달: 6대 병목 해협 히트맵 · 학습 곡선 · 불확실성 보정)
-  4. **04 · 부산항 경제성 (`#bep`)**: 원클릭 3대 시나리오(`2026 실측 -40억` / `2030 목표 흑자` / `홍해 위기`), 선박 크기·복항 화물 비율·화물 티어 실시간 슬라이더, 동아시아 5대 항만 허브 경쟁력(`#1 부산항 신항`) 및 최종 결론 3줄 요약 (+ 상세 모달: 세부 비용·2D BEP 히트맵·2026–2040 부산항 파급효과)
+1. **예상 항로 지도 (`#map`)**: 2026 출항(8/22~)·귀항(9/20~) 실항적과 AI 우회 경로(`D+5/10/14`), 정적 항로의 유빙 조우 지점 비교
+2. **수온 비교 (`#sst`)**: 부산 앞바다 vs 북극 해역 26년 하계 수온 추세, 이중 위성 검증, 26년 무쇄빙 통항 캘린더
+3. **AI 예측 근거 (`#ai`)**: 수온 결합 시 장기 오차 절감 효과(Ablation), 3종 GPU 모델·앙상블 성능, 6대 병목 해협별 오차
+4. **부산항 경제성 (`#bep`)**: 3대 시나리오(`2026 실측 -40억` / `2030 목표 흑자` / `홍해 위기`) 슬라이더, 5대 항만 비교, 2040 파급효과

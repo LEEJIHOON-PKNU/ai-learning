@@ -1,24 +1,26 @@
-# 나의 개발 기록
+# AI 학습 및 프로젝트 저장소
 
-**수료할 때 보여 주고 싶은 일**　완성된 프로젝트 결과를 보여줄 것이다.
+해양 위성 데이터 분석, 강화학습 제어, 신경망 구조 비교 프로젝트를 구현하고 실험 이력을 기록한 저장소입니다.
 
-## 오늘의 작업
+## 구현된 프로젝트
 
-1. 수업 폴더에서 최신 자료를 받고, 지정된 예제 파일만 이 저장소의 `labs/day01/`처럼 날짜별로 복사합니다.
-2. 예측한 결과와 다른 부분을 찾아 입력 하나를 바꿔 보세요. 실험이 길어지면 `experiments/`에 실행 조건과 비교 결과를 함께 둡니다.
-3. 변경한 줄을 읽고 커밋합니다. 새 입력으로 다시 실행할 수 있는지 확인합니다. 비공개 원격이나 개인 백업에서 이력이 보이면 끝입니다.
+| 프로젝트 | 한 줄 요약 | 핵심 결과 | 바로 가기 |
+|---|---|---|---|
+| **[SteelCrane-IsaacRL](creations/steelcrane-rl)** | 철강 공장 500kW 피크 전력을 지키는 천장크레인 강화학습 제어기 | 고부하 성공률 **8.9% → 71.4%**, 평균 이송 **29.7초 → 22.2초** | [문서](creations/steelcrane-rl/README.md) · `index.html` |
+| **[ArcticNav-Busan](creations/arctic-nav)** | 26년 위성 해빙·수온 기반 북극항로 AI 우회 경로 및 부산항 경제성 분석 | +14일 예측 오차 **29.7% 절감**, 시범운항 왕복 **2.1일 단축** | [문서](creations/arctic-nav/README.md) · `index.html` |
+| **[태풍 주유소 지도](labs/day01/creations/typhoon-fuel-map)** | 서태평양 해수면온도(SST)와 실제 태풍 83개 기반 GPU 몬테카를로·강도 예측 | 3만 트랙 MC **81.45x 가속**, 활동성 **ROC-AUC 0.8923**, 강도 **MAE 10.21 kt** | [문서](labs/day01/creations/typhoon-fuel-map/README.md) · `index.html` |
+| **[물고기 뇌 대결](creations/fish-brains)** | 같은 수조·PPO 조건에서 신경망 5종(GPT·RetNet·Mamba·MoE·MLP) 생존율 비교 | 기억 모델 4종 생존율 **42.1~48.3%** (MLP **35.3%**, 규칙 **19.7%**) | [시연](https://leejihoon-pknu.github.io/ai-learning/creations/fish-brains/) · [문서](creations/fish-brains/README.md) |
 
-**내가 만든 도구를 남기고 싶다면**　실습 커밋을 먼저 마치고 `creations/sea-viewer/`처럼 작품별 폴더를 만드세요. 검토한 HTML만 복사해 새 위치에서 다시 열고 `labs/day01/busan_sst_week.csv`를 선택해 봅니다. 작동을 확인한 뒤 해당 파일만 별도 커밋하세요. 파일 선택형이라면 같은 CSV를 또 복사할 필요가 없습니다. 짝에게 화면만 보여 줘도 됩니다. 저장소 공개나 추가 제출은 필요 없습니다.
+## 빠른 실행
 
-처음에는 코드에 예상과 관찰을 짧게 남기는 것으로 충분합니다. 대표 작업을 고를 때 아래 세 줄을 채우세요.
+- **결과 화면 바로 보기**: 각 프로젝트 폴더 안의 `index.html`을 브라우저에서 열면 별도 서버 없이 오프라인으로 확인할 수 있습니다.
+- **학습·데이터 재현**: 프로젝트별 실행 명령과 필요한 데이터는 각 폴더의 `README.md`에 정리되어 있습니다.
 
-- **내가 바꾼 것**　파일 또는 커밋 링크
-- **확인한 근거**　비교 입력과 결과
-- **한계와 다음 실험**　아직 확인하지 못한 조건
+## 실습 및 실험 기록 규칙
 
-## 실험 결과를 남길 때
-
-`work`에서 `..\.venv\Scripts\python.exe .\diagnose.py`로 설치와 저장 위치를 확인합니다. 아래는 `labs/day06`의 노트북에서 예측값과 관측값 한 쌍을 각각 `prediction`, `observed`로 계산한 뒤 쓰는 예입니다. 입력과 조건은 실제 실험에 맞춰 바꾸세요.
+1. 실습 예제는 `labs/day01/`처럼 날짜별 폴더에 두고, 입력 조건을 바꿔 예상과 실제 결과를 비교합니다.
+2. 완성한 독립 도구는 `creations/` 아래 작품별 폴더로 분리해 커밋합니다.
+3. 환경 점검은 `work` 경로에서 `..\.venv\Scripts\python.exe .\diagnose.py`로 실행하며, 정량 실험은 `experiment.py`로 `experiments/`에 기록합니다.
 
 ```python
 %run ../../experiment.py
@@ -28,10 +30,5 @@ record(6, condition="같은 날짜와 해역의 유효 칸 한 곳, 수온 °C",
        interpretation="과대 예측" if error > 0 else "과소 예측" if error < 0 else "일치")
 ```
 
-반환된 `experiments/` 파일을 열어 단위와 판단을 검토하세요. 여러 번 실행하면 각각 새 파일이 생깁니다. 3·6·13일차에는 관련 실험 항목도 표시됩니다. 다른 날의 보완 실험은 원래 항목을 제출할 때 밝히세요. 판단에는 비교한 조건과 한계를 적되 이름, 비밀 정보, 원자료는 넣지 않습니다.
-
-`base_commit`은 기록 직전의 커밋입니다. `dirty_before_save`가 참이면 아직 저장소에 반영하지 않은 변경이 있고, `null`이면 확인하지 못한 상태입니다. 노트북에 저장하지 않은 편집은 Git에서 보이지 않습니다. **코드와 선택한 기록을 함께 커밋**한 뒤 제출이 필요할 때만 그 커밋의 파일 링크를 사용하세요. 비공개 접근이 안 되면 공개로 바꾸지 말고 파일을 직접 보여 주세요.
-
-[도움을 받는 법](AGENTS.md) · [대표 사례 고르기](portfolio/README.md)
-
-구현을 맡길 때는 “`creations/sea-viewer`에서만 고쳐 줘. 날짜를 글자로도 보여 주고 바뀐 부분을 알려 줘”처럼 범위를 정하세요. 직접 풀고 싶을 때는 “`skills/learning-coach/SKILL.md`를 읽고 지금 코드에서 확인할 질문 하나만 줘”라고 요청하세요. 실험을 마치면 [비교 점검](skills/experiment-review/SKILL.md)을 직접 읽거나 같은 방식으로 요청합니다. 도구에서 파일을 읽지 못하면 지시문만 복사합니다. 계정 정보와 원자료는 제외하세요.
+- 기록 전 변경사항을 저장하고 코드와 선택한 `experiments/` 파일을 함께 커밋합니다(개인정보·계정·원자료 제외).
+- 참고 문서: [대표 사례 정리 기준](portfolio/README.md) · [에이전트 도움말](AGENTS.md) · [학습 코치](skills/learning-coach/SKILL.md) · [실험 비교 점검](skills/experiment-review/SKILL.md)
